@@ -39,7 +39,7 @@ if action in ('set','settings'):
         else:
             if args.json: parser.error('--json does not apply to set')
             parts=args.rest
-            if len(parts)==3 and parts[0] in ('run','trigger'): section,item,value=parts
+            if len(parts)==3 and parts[0] in ('run','trigger','beam'): section,item,value=parts
             elif len(parts)==4 and parts[0] in ('alpide','msensor'):
                 section=' '.join(parts[:2]);item,value=parts[2:]
             else: parser.error('invalid set arguments')

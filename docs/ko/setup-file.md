@@ -30,6 +30,10 @@ nestDAQ에서는 `[run] daq = nestdaq`을 설정하고 `[nestdaq] input = file |
 | `[beam]` | `position_mm` | `1.1, -2.1, -20` | 명목 x, y와 source z, source는 모든 장치보다 상류 |
 | `[beam]` | `spread_mm2` | `25, 25` | x와 y의 명목 분산, `0.000001`–`10000` |
 | `[beam]` | `rate_hz` | `220` | 명목 rate, `1`–`1000` |
+| `[beam]` | `spike_factor` | `1` | rate spike 동안 rate에 곱하는 수, `1`(spike 없음)–`5`; `rate_hz`와의 곱은 `1000` 이하 |
+| `[beam]` | `spike_length_s` | `3` | spike 하나의 길이, `0.1`–`60` 초 |
+| `[beam]` | `spike_period_s` | `90` | run 시간에서 한 spike부터 다음 spike까지의 시간, `1`–`3600` 초, `spike_length_s`보다 길게 |
+| `[beam]` | `spike_first_s` | `30` | 첫 spike의 run 시간, `0`–`3600` 초 |
 | `[positions]` | `offset_max_mm` | `5` | 장치마다 감춰진 x, y 어긋남의 최댓값, `0`–`10` mm, [정렬](alignment.md) 참조 |
 | `[positions]` | `offset_draw` | `0` | 다른 수는 같은 장치에 다른 어긋남을 뽑음, `0`–`1000000` |
 | `[alpide N]`, `[msensor N]` | `plane` | 필수 | 고유, `0`–`63` |
@@ -56,7 +60,9 @@ nestDAQ에서는 `[run] daq = nestdaq`을 설정하고 `[nestdaq] input = file |
 
 `profile`은 빔의 각도를 정합니다. 기본값인 `gaussian`은 모든 전자를 빔 축 방향으로 보냅니다. `kek-2gev`와 `kek-4gev`는 KEK 빔 테스트에서 2 GeV와 4 GeV로 잰 폭의 가우스 분포 각도를 더하며, 빔 축에서 멀어질수록 각도가 조금 커지는 것도 넣습니다. 평균 각도는 0입니다. 위치의 퍼짐은 그대로 `spread_mm2`가 정합니다. 세션은 각도를 `energy_gev`에 맞춰 바꾸지 않으므로 프로파일은 잰 에너지에서 씁니다. 각도의 퍼짐은 x와 y 각각 7.5 mrad까지만 됩니다. `check`는 이를 넘는 `profile`과 `spread_mm2`를 거절합니다.
 
-`--setup`으로 시작해 실행 중인 세션에서는 run 길이와 장치 설정 `ithr`, `strobe_length`, `threshold_dac`, `readout`, `window_length_ns`, `strobe_delay_ns`, `strobe_length_ns`를 `scripts/session_control.sh NAME set`으로 다음 run부터 바꿀 수 있습니다([운영자 화면 설명](operator-screen.md)). 다른 항목은 세션을 시작한 그대로입니다.
+`--setup`으로 시작해 실행 중인 세션에서는 run 길이와 장치 설정 `ithr`, `strobe_length`, `threshold_dac`, `readout`, `window_length_ns`, `strobe_delay_ns`, `strobe_length_ns`, 그리고 빔 rate `rate_hz`를 `scripts/session_control.sh NAME set`으로 다음 run부터 바꿀 수 있습니다([운영자 화면 설명](operator-screen.md)). 다른 항목은 세션을 시작한 그대로입니다.
+
+`spike_factor`, `spike_length_s`, `spike_period_s`, `spike_first_s`는 가속기의 top-up 주입 때처럼 각 run 안에 짧은 rate spike를 만듭니다. spike 동안 입자 rate는 `rate_hz`가 주는 rate의 `spike_factor`배이고, 그 밖에는 바뀌지 않습니다. spike는 각 run의 시작부터 잰 run 시간을 따르며(첫 spike는 `spike_first_s`, 그 뒤 `spike_period_s`마다) 세션을 시작할 때 정해집니다. 모든 장치가 같은 입자를 보므로 spike 동안 모든 장치의 event 수와 `run.events`가 함께 빨리 늘고 run은 정상입니다. 고장이 아닙니다. 장치 gate([trigger](trigger.md) 식의 `bsy`)와 `trg`의 dead time이 보이는 증가를 제한할 수 있습니다. spike는 두 DAQ 모드의 운영 세션에 적용되며 유한 예제(`--example`)에는 적용되지 않습니다. `show`가 프로파일을 보여 줍니다. 가장 높은 rate에서 `60`초짜리 spike는 공개 이미지에서 처음부터 끝까지 실행해 보지 않았습니다.
 
 기본 msensor는 `6 x 2` 타일, 타일마다 `156 x 444` 픽셀, pitch `23 x 21` µm이며 [msensor 문서](msensor.md)에 설명이 있습니다. 타일 번호는 열 `0`, 행 `0`에서 `0`으로 시작해 x 방향으로 먼저 셉니다. 기본 격자에서 타일 `t`는 타일 열 `t mod 6`, 타일 행 `t div 6`입니다. 끈 타일은 hit도 잡음도 내지 않습니다. 기본 빔(분산 `25, 25` mm², x와 y 모두 sigma `5` mm)은 모든 타일에 닿을 만큼 넓습니다. 한 측정에서 기본 [trigger](trigger.md)를 쓴 event의 `70.3` %에 track이 있었습니다. `configs/setups/small-msensor.ini`는 예전의 타일 하나짜리 `128 x 128` msensor(pitch `30` µm), 좁은 빔 `0.003, 0.004`이며 위치 어긋남이 없습니다.
 

@@ -49,6 +49,14 @@ The `[trigger]` items `trg`, `veto` and `count` can also be changed for the next
 scripts/session_control.sh public-session set trigger count "1xx1 xxx1"
 ```
 
+The nominal beam rate `[beam] rate_hz` can also be changed for the next run, with the same range as the setup file (`1` to `1000`; with rate spikes, `rate_hz` times `spike_factor` at most `1000`):
+
+```sh
+scripts/session_control.sh public-session set beam rate_hz 300
+```
+
+The beam rate is not a RunControl setting. The session source reads it when the next run starts and keeps the hidden part it adds to the rate of the setup (up to 20 Hz). It is not in `run<number>.conf`; `settings` shows it as `beam rate_hz`, and the session source writes a line of kind `beam_rate` with the nominal rate and the run of the source to `source.sock.session.log` when a run starts with a changed rate. The other `[beam]` items stay as the session started. This command is for the EUDAQ mode.
+
 ## A producer stops responding
 
 When a producer stops responding while it stays connected, its event count on the RunControl screen stops while the other counts continue, and its state can stay `RUNNING`. The data collector waits for it.

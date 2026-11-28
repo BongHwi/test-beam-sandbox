@@ -49,6 +49,14 @@ scripts/session_control.sh public-session settings
 scripts/session_control.sh public-session set trigger count "1xx1 xxx1"
 ```
 
+명목 빔 rate `[beam] rate_hz`도 셋업 파일과 같은 범위(`1`–`1000`, rate spike가 있으면 `rate_hz`와 `spike_factor`의 곱이 `1000` 이하)에서 다음 run부터 바꿀 수 있습니다:
+
+```sh
+scripts/session_control.sh public-session set beam rate_hz 300
+```
+
+빔 rate는 RunControl 설정이 아닙니다. 세션 source가 다음 run을 시작할 때 읽고, 셋업의 rate에 더하는 숨은 부분(최대 20 Hz)은 그대로 둡니다. `run<number>.conf`에는 들어가지 않으며, `settings`는 `beam rate_hz`로 보여 주고, 바뀐 rate로 run이 시작되면 세션 source가 명목 rate와 source의 run 번호를 담은 `beam_rate` 종류의 줄을 `source.sock.session.log`에 씁니다. 다른 `[beam]` 항목은 세션을 시작한 그대로입니다. 이 명령은 EUDAQ 모드용입니다.
+
 ## producer가 응답을 멈춤
 
 producer가 연결된 채 응답을 멈추면 RunControl 화면에서 그 event 수는 멈추고 다른 수는 계속 늘어나며 상태는 `RUNNING`으로 남을 수 있습니다. data collector는 그 producer를 기다립니다.

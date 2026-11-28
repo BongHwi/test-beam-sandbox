@@ -23,8 +23,9 @@ from .transport import Transport
 
 
 class Session:
-    def __init__(self, geometry, private, beam, truth_dir=None, event_log=None):
+    def __init__(self, geometry, private, beam, truth_dir=None, event_log=None, rate_file=None):
         self.geometry = geometry
+        self.rate_file = Path(rate_file) if rate_file else None
         self.continuous = bool(geometry.get('continuous', False))
         if self.continuous and geometry.get('clock', 'paced') != 'paced':
             raise ValueError('continuous sessions require a paced clock')
@@ -193,7 +194,7 @@ class Session:
             settings[key] = self.private[key]
         for key in ('position_mm', 'direction', 'phase_space_covariance'):
             settings['beam'][key] = self.private['beam'][key]
-        settings['timeline']['rate_hz'] = self.private['rate_hz']
+        settings['timeline']['rate_hz'], nominal = self._rate()
         by_detector = {self.expected[s]['detector']: c for s, c in self.clients.items()}
         for detector in settings['detectors']:
             client = by_detector.get(detector['id'])
@@ -208,12 +209,17 @@ class Session:
             }
             detector['readout'] = {'model': 'triggered',
                                    'gate_ps': response.get('gate_ps', 1)}
+        if nominal is not None and self.event_log is not None:
+            with self.event_log.open('a', encoding='utf-8') as out:
+                out.write(json.dumps({'kind': 'beam_rate', 'session_run': self.serial_number + 1,
+                                      'nominal_rate_hz': nominal}) + '\n')
         trigger = copy.deepcopy(self.geometry.get('trigger'))
         source = 'board' if trigger and self.board_logic is not None else 'setup'
         if trigger and self.board_logic is not None:
             trigger.update(self.board_logic)
         busy_ps = max((c['response'].get('gate_ps', 0) for c in self._active()), default=0)
-        self.transport = (LiveTransport(settings, self.beam.active_at, trigger, busy_ps) if self.continuous
+        self.transport = (LiveTransport(settings, self.beam.active_at, trigger, busy_ps,
+                                        self.private.get('rate_profile')) if self.continuous
                           else Transport(settings, self.beam.active_at, trigger, busy_ps))
         self.extra_crossings = []
         self.extra_base = 0
@@ -237,6 +243,25 @@ class Session:
         if self.truth_dir and trigger:
             self.truth_dir.mkdir(parents=True, exist_ok=True)
             self.particle_spool = (self.truth_dir / ('.particles-' + self.instance + '.jsonl')).open('w+', encoding='utf-8')
+
+    def _rate(self):
+        """The rate of the next run and its nominal value when an operator changed it.
+
+        The operator file holds nominal rates only; the private part of the rate
+        (the difference between the private rate and the nominal rate of the setup)
+        is kept, so a changed rate stays as hidden as the rate of the setup.
+        """
+        rate = self.private['rate_hz']
+        if self.rate_file is None:
+            return rate, None
+        try:
+            data = json.loads(self.rate_file.read_text())
+            nominal, setup = float(data['rate_hz']), float(data['setup_rate_hz'])
+        except (OSError, ValueError, KeyError, TypeError):
+            return rate, None
+        if not 1 <= nominal <= 1000:
+            return rate, None
+        return rate - setup + nominal, data['rate_hz']
 
     def _active_id(self, index):
         return self.active_ids[index - self.active_base]
@@ -671,7 +696,8 @@ def main():
     beam = Beam(args.beam_status_file or str(path) + '.beam.json',
                 args.beam_log_file or str(path) + '.beam.log',
                 initial=args.beam_on, schedule=private.get('beam_schedule'))
-    server.session = Session(settings, private, beam, args.truth_dir, str(path) + '.session.log')
+    server.session = Session(settings, private, beam, args.truth_dir, str(path) + '.session.log',
+                             rate_file=path.parent / 'beam-next.json')
     if args.truth_dir:
         Path(args.truth_dir).mkdir(parents=True, exist_ok=True)
         (Path(args.truth_dir) / 'session.pid').write_text(str(os.getpid()))
