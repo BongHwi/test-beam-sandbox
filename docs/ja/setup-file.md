@@ -32,7 +32,7 @@ nestDAQ では `[run] daq = nestdaq` を設定し、`[nestdaq] input = file | so
 | `[beam]` | `rate_hz` | `220` | 公称 rate、`1`–`1000` |
 | `[beam]` | `spike_factor` | `1` | rate スパイク中に rate に掛ける数、`1`（スパイクなし）–`5`。`rate_hz` との積は `1000` 以下 |
 | `[beam]` | `spike_length_s` | `3` | スパイク一回の長さ、`0.1`–`60` 秒 |
-| `[beam]` | `spike_period_s` | `90` | run 時間で一つのスパイクから次のスパイクまでの時間、`1`–`3600` 秒、`spike_length_s` より長く |
+| `[beam]` | `spike_period_s` | `90` | run 時間での一つのスパイクから次のスパイクまでの間隔、`1`–`3600` 秒、`spike_length_s` より長いこと |
 | `[beam]` | `spike_first_s` | `30` | 最初のスパイクの run 時間、`0`–`3600` 秒 |
 | `[positions]` | `offset_max_mm` | `5` | デバイスごとの非公開の x、y のずれの最大値、`0`–`10` mm、[アライメント](alignment.md)参照 |
 | `[positions]` | `offset_draw` | `0` | 別の数は同じデバイスに別のずれを選ぶ、`0`–`1000000` |
@@ -62,7 +62,7 @@ nestDAQ では `[run] daq = nestdaq` を設定し、`[nestdaq] input = file | so
 
 `--setup` で開始して動作中のセッションでは、run の長さとデバイス設定 `ithr`、`strobe_length`、`threshold_dac`、`readout`、`window_length_ns`、`strobe_delay_ns`、`strobe_length_ns`、そしてビーム rate `rate_hz` を `scripts/session_control.sh NAME set` で次の run から変更できます（[オペレーター画面の説明](operator-screen.md)）。他の項目はセッション開始時のままです。
 
-`spike_factor`、`spike_length_s`、`spike_period_s`、`spike_first_s` は、加速器のトップアップ入射のときのように各 run の中に短い rate スパイクを作ります。スパイク中の粒子 rate は `rate_hz` の rate の `spike_factor` 倍で、それ以外では変わりません。スパイクは各 run の開始から数えた run 時間に従い（最初は `spike_first_s`、その後 `spike_period_s` ごと）、セッション開始時に決まります。すべてのデバイスが同じ粒子を見るため、スパイク中はすべてのデバイスのイベント数と `run.events` がそろって速く増え、run は正常です。故障ではありません。デバイスのゲート（[trigger](trigger.md) 式の `bsy`）と `trg` のデッドタイムが見える増加を制限することがあります。スパイクは両方の DAQ モードの運用セッションに適用され、有限の例（`--example`）には適用されません。`show` がプロファイルを表示します。ソースがスパイクの開始に達すると、セッションディレクトリの `source.sock.session.log` に種類 `rate_spike` の行を書きます。この行には、ソースの run（`session_run`）とデバイスの RunControl run 番号（`eudaq_runs`）、スパイク番号、run 時間の `start_ps` と `end_ps`、`factor`、`start_monotonic_ns`（一定の速さで進むソースが開始を通過する monotonic 時刻）、`written_utc` が入ります。run の終わりで途中で切れたスパイクも計画した `end_ps` のままです。最も高い rate での `60` 秒のスパイクは公開イメージで最初から最後まで実行していません。
+`spike_factor`、`spike_length_s`、`spike_period_s`、`spike_first_s` は、加速器のトップアップ入射のときのように各 run の中に短い rate スパイクを作ります。スパイク中の粒子 rate は `rate_hz` の `spike_factor` 倍で、それ以外では変わりません。スパイクは各 run の開始から数えた run 時間に従い（最初は `spike_first_s`、その後 `spike_period_s` ごと）、セッション開始時に決まります。すべてのデバイスが同じ粒子を見るため、スパイク中はすべてのデバイスのイベント数と `run.events` がそろって速く増えますが、run は正常です。故障ではありません。デバイスのゲート（[trigger](trigger.md) 式の `bsy`）と `trg` のデッドタイムにより、観測される増加が制限されることがあります。スパイクは両方の DAQ モードの運用セッションに適用され、有限の例（`--example`）には適用されません。`show` がプロファイルを表示します。ソースがスパイクの開始に達すると、セッションディレクトリの `source.sock.session.log` に種類 `rate_spike` の行を書きます。この行には、ソースの run（`session_run`）とデバイスの RunControl run 番号（`eudaq_runs`）、スパイク番号、run 時間の `start_ps` と `end_ps`、`factor`、`start_monotonic_ns`（一定の速さで進むソースがスパイクの開始を通過する monotonic 時刻）、`written_utc` が入ります。run の終了により途中で切れたスパイクも、計画した `end_ps` のままです。最も高い rate での `60` 秒のスパイクは公開イメージで最初から最後まで実行していません。
 
 既定の msensor は `6 x 2` タイル、タイルごとに `156 x 444` ピクセル、ピッチ `23 x 21` µm で、[msensor の文書](msensor.md)に説明があります。タイル番号は列 `0`、行 `0` から `0` で始まり、x 方向に先に数えます。既定の格子ではタイル `t` はタイル列 `t mod 6`、タイル行 `t div 6` です。オフのタイルはヒットもノイズも出しません。既定のビーム（分散 `25, 25` mm²、x と y ともに sigma `5` mm）はすべてのタイルに届く広さです。ある測定では既定の [trigger](trigger.md) を使ったイベントの `70.3` % にトラックがありました。`configs/setups/small-msensor.ini` は以前のタイル一つの `128 x 128` msensor（ピッチ `30` µm）、狭いビーム `0.003, 0.004`、位置のずれなしです。
 

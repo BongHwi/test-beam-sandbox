@@ -55,7 +55,7 @@ scripts/session_control.sh public-session set trigger count "1xx1 xxx1"
 scripts/session_control.sh public-session set beam rate_hz 300
 ```
 
-빔 rate는 RunControl 설정이 아닙니다. 세션 source가 다음 run을 시작할 때 읽고, 셋업의 rate에 더하는 숨은 부분(최대 20 Hz)은 그대로 둡니다. `run<number>.conf`에는 들어가지 않으며, `settings`는 `beam rate_hz`로 보여 주고, run이 시작되면 세션 source가 명목 rate와 source의 run 번호를 담은 `beam_rate` 종류의 줄을 `source.sock.session.log`에 씁니다. 이 줄은 셋업과 다른 rate로 run이 시작될 때 씁니다. 처음 바꾼 뒤로는 각 run의 명목 rate를 세션 디렉터리의 `beam-runs.jsonl`에도 남기므로, `settings`는 현재 run과 다음 run의 rate를 비교하고 QA는 바뀐 rate를 `settings_changed`에 넣습니다. 다른 `[beam]` 항목은 세션을 시작한 그대로입니다. 이 명령은 EUDAQ 모드용입니다.
+빔 rate는 RunControl 설정이 아닙니다. 세션 source가 다음 run을 시작할 때 읽고, 셋업의 rate에 더하는 숨은 부분(최대 20 Hz)은 그대로 둡니다. `run<number>.conf`에는 들어가지 않으며, `settings`는 `beam rate_hz`로 보여 주고, run이 시작되면 세션 source가 명목 rate와 source의 run 번호를 담은 종류가 `beam_rate`인 줄을 `source.sock.session.log`에 씁니다. 이 줄은 셋업과 다른 rate로 run이 시작될 때 씁니다. 처음 바꾼 뒤로는 각 run의 명목 rate를 세션 디렉터리의 `beam-runs.jsonl`에도 남기므로, `settings`는 현재 run과 다음 run의 rate를 비교하고 QA는 바뀐 rate를 `settings_changed`에 넣습니다. 다른 `[beam]` 항목은 세션을 시작한 그대로입니다. 이 명령은 EUDAQ 모드용입니다.
 
 ## 시작에 실패하는 run
 
@@ -73,15 +73,15 @@ scripts/session_control.sh public-session fault MSENSOR_0 cancel
 scripts/session_control.sh public-session fault list
 ```
 
-fault는 현재 run이 정해진 event에 이르렀을 때나 `stop` (`S`) 또는 `repeat` (`R`) 뒤 RunControl이 다음 run을 설정할 때 적용됩니다. `--message`가 없으면 메시지는 `USB transfer error during configure`입니다. producer마다 fault는 하나만 걸리며, 다시 걸면 바뀌고, 다음 configure가 그것을 씁니다. ALPIDE 평면과 trigger 보드는 지원하지 않습니다.
+fault는 현재 run이 정해진 event 수에 이르렀을 때나 `stop` (`S`) 또는 `repeat` (`R`) 뒤 RunControl이 다음 run을 설정할 때 적용됩니다. `--message`가 없으면 메시지는 `USB transfer error during configure`입니다. producer마다 fault는 하나만 걸리며, 다시 걸면 바뀌고, 다음 configure에서 소비됩니다. ALPIDE 평면과 trigger 보드는 지원하지 않습니다.
 
-`error` 뒤 producer 줄은 `ERROR`와 메시지 `Configuration Error`를 보입니다. 이 메시지는 공개 producer 기반이 모든 configure 실패에 넣습니다. 지정한 메시지는 `log` 창과 `EUDAQLog*.log`에 한 줄로 나오고, 이어서 RunControl의 `MSENSOR_0 in ERROR state`가 나옵니다. RunControl은 `ERROR`를 보이며 상태 파일의 `rc_state`는 `ERROR`입니다. 다른 producer는 설정되지만 run은 시작하지 않고 raw 파일도 열리지 않습니다.
+`error` 뒤에는 producer 줄에 `ERROR`와 메시지 `Configuration Error`가 표시됩니다. 이 메시지는 공개 producer 기반에서 모든 configure 실패에 넣습니다. 지정한 메시지는 `log` 창과 `EUDAQLog*.log`에 한 줄로 나오고, 이어서 RunControl의 `MSENSOR_0 in ERROR state`가 나옵니다. RunControl은 `ERROR`를 표시하며 상태 파일의 `rc_state`는 `ERROR`입니다. 다른 producer는 설정되지만 run은 시작되지 않고 raw 파일도 열리지 않습니다.
 
-`hang` 뒤 producer는 RunControl에 응답하지 않습니다. 그 줄은 이전 run의 상태를 유지하고 수는 멈춥니다. 다른 producer는 설정되며 RunControl은 시간 제한 없이 그 producer를 기다립니다. `rc_state`는 `STOPPED`로 남습니다.
+`hang` 뒤에는 producer가 RunControl에 응답하지 않습니다. 그 줄은 이전 run의 상태를 유지하고 숫자는 멈춥니다. 다른 producer는 설정되며 RunControl은 시간 제한 없이 그 producer를 기다립니다. `rc_state`는 `STOPPED`로 남습니다.
 
-공개 RunControl은 configure를 다시 시도하지 않습니다. `error` 뒤에는 run 순서가 끝나 다음 run이 시작되지 않고 `stop`, `repeat`, `terminate`는 `no applicable run`으로 거절됩니다. `hang` 뒤에는 RunControl이 계속 기다립니다. `end-producer`는 producer를 끝내지만 기다림은 끝내지 못하며, 마지막 run이 멈춘 상태라 `stop`, `repeat`, `terminate`는 거절됩니다. 두 경우 모두 `docker cp`로 출력을 보존하고 새 세션을 시작합니다. 빔 테스트에서 장치를 다시 시작해야 할 때와 같습니다. 이 동작은 공개 RunControl과 producer 소스에서 나온 것입니다. `error` 상태는 configure에서 실패하는 producer의 테스트에서 확인했고, 복구 절차는 공개 이미지에서 처음부터 끝까지 실행해 보지 않았습니다.
+공개 RunControl은 configure를 다시 시도하지 않습니다. `error` 뒤에는 run 순서가 끝나 다음 run이 시작되지 않고 `stop`, `repeat`, `terminate`는 `no applicable run`으로 거절됩니다. `hang` 뒤에는 RunControl이 계속 기다립니다. `end-producer`는 producer를 끝내지만 대기 상태는 끝내지 못하며, 마지막 run이 멈춘 상태라 `stop`, `repeat`, `terminate`는 거절됩니다. 두 경우 모두 `docker cp`로 출력을 보존하고 새 세션을 시작합니다. 빔 테스트에서 장치를 다시 시작해야 할 때와 같습니다. 이 동작은 공개 RunControl과 producer 소스에서 비롯된 것입니다. `error` 상태는 configure에서 실패하는 producer의 테스트에서 확인했고, 복구 절차는 공개 이미지에서 처음부터 끝까지 실행해 보지 않았습니다.
 
-명령은 fault를 걸거나 해제하면 `0`, 그러지 못하면(RunControl이 `TERMINATED` 또는 `ERROR`, 해제할 것이 없음) `1`, 잘못된 인수에 `2`를 반환합니다. 거는 조작은 `command-history.jsonl`에 종류 `fault`, producer, 모드, `error`의 메시지, id(`--id`가 없으면 `operator-fault`)와 함께 한 줄로 남고, `cancel`은 종류 `fault_cancel`의 줄을 더합니다. fault를 쓴 configure는 `/tmp/session-run/fault/PRODUCER.state.json`에 `state` `consumed`와 시각을 씁니다. 상태 파일에는 fault가 연습임을 표시하는 필드가 없습니다.
+명령은 fault를 걸거나 해제하면 `0`, 그러지 못하면(RunControl이 `TERMINATED` 또는 `ERROR` 상태이거나 해제할 것이 없음) `1`, 잘못된 인수에 `2`를 반환합니다. fault를 거는 조작은 `command-history.jsonl`에 종류 `fault`, producer, 모드, `error`의 메시지, id(`--id`가 없으면 `operator-fault`)와 함께 한 줄로 남고, `cancel`은 종류가 `fault_cancel`인 줄을 더합니다. fault를 소비한 configure는 `/tmp/session-run/fault/PRODUCER.state.json`에 `state` `consumed`와 시각을 씁니다. 상태 파일에는 fault가 연습용임을 표시하는 필드가 없습니다.
 
 ## producer가 응답을 멈춤
 
@@ -116,7 +116,7 @@ scripts/session_control.sh public-session stall MSENSOR_0 cancel
 
 ## run 안에서 느려진 장치
 
-`throttle`은 msensor 하나가 연결과 `RUNNING` 상태, 빔을 그대로 둔 채 정해진 시간 동안 event의 일부만 내보내게 합니다. 한 readout 시스템의 bridge 소프트웨어가 rate를 제한하는 경우와 같습니다. 정체와 달리 장치는 계속 보내며 느려질 뿐입니다:
+`throttle`은 연결과 `RUNNING` 상태, 빔을 그대로 둔 채 msensor 하나가 정해진 시간 동안 event의 일부만 내보내게 합니다. 한 readout 시스템의 bridge 소프트웨어가 rate를 제한하는 경우와 같습니다. 정체와 달리 장치는 계속 보내며 느려질 뿐입니다:
 
 ```sh
 # MSENSOR_0은 현재 run에서 150초 동안 event의 약 3분의 1만 내보냅니다.
@@ -126,11 +126,11 @@ scripts/session_control.sh public-session throttle MSENSOR_0 --factor 0.33 150 -
 scripts/session_control.sh public-session throttle MSENSOR_0 cancel
 ```
 
-`FACTOR`는 0보다 크고 1보다 작습니다. producer는 run 시간을 벽시계의 `FACTOR`배 속도로만 처리하므로 그 data event 수는 평소의 약 `FACTOR`배로 늘고 다른 producer는 평소 rate를 유지합니다. `run.events`는 producer 수 가운데 가장 작은 값이라 느린 장치를 따르며, producer의 상태 필드 `throttled`는 `1`입니다. 처리하지 않은 event는 버리지 않고 순서대로 보관했다가 throttle 뒤에 보내므로 그때 수가 빠르게 늘고, run은 정해진 event 수에서 하나의 run으로 닫힙니다. event를 버리지 않는 이유는 공개 collector가 trigger 번호를 비교하지 않고 각 producer의 다음 event를 하나씩 모아 event를 만들기 때문입니다. event가 하나 빠지면 그 장치의 이후 event가 모두 어긋납니다. collector의 큐 길이가 10초 이상 다르면 RunControl 화면의 collector 줄에 큐 길이와 함께 `Warning! Out of sync!`가 보이며, 빔 테스트에서 한 시스템이 뒤처질 때와 같습니다.
+`FACTOR`는 0보다 크고 1보다 작습니다. producer는 run 시간을 벽시계의 `FACTOR`배 속도로만 처리하므로 그 data event 수는 평소의 약 `FACTOR`배 속도로 늘고 다른 producer는 평소 rate를 유지합니다. `run.events`는 각 producer의 event 수 가운데 가장 작은 값이라 느린 장치를 따르며, producer의 상태 필드 `throttled`는 `1`입니다. 처리하지 않은 event는 버리지 않고 순서대로 보관했다가 throttle이 끝난 뒤에 보내므로 그때 수가 빠르게 늘고, run은 정해진 event 수에서 하나의 run으로 닫힙니다. event를 버리지 않는 이유는 공개 collector가 trigger 번호를 비교하지 않고 각 producer의 다음 event를 하나씩 모아 event를 만들기 때문입니다. event가 하나 빠지면 그 장치의 이후 event가 모두 어긋납니다. collector의 큐 길이가 10초 이상 다르면 RunControl 화면의 collector 줄에 큐 길이와 함께 `Warning! Out of sync!`가 보이며, 빔 테스트에서 한 시스템이 뒤처질 때와 같습니다.
 
-밀린 양 `SECONDS x (1 - FACTOR)`는 정체의 한도인 120초까지이며, source가 가장 느린 참가자보다 앞서 가는 한도(200초) 안에 있게 합니다. `SECONDS`는 3600 이하입니다. `FACTOR` 0.33이면 179초까지 됩니다. 대상은 실행 중인 run에서 연결되어 `RUNNING`인 msensor(`MSENSOR_N`)여야 하며 ALPIDE 평면과 trigger 보드는 지원하지 않습니다. stop 요청, run의 끝, `cancel`이 throttle을 끝내며 throttle은 다음 run으로 넘어가지 않습니다. throttle 중의 정체가 우선하며, throttle은 정체 뒤 그때 장치의 위치에서 이어집니다. `cancel`을 포함한 throttle 요청은 정체 중에도 응답합니다. 한도에 가까운 throttle은 공개 이미지에서 처음부터 끝까지 실행해 보지 않았습니다.
+밀린 양 `SECONDS x (1 - FACTOR)`는 정체의 한도인 120초까지이며, source가 가장 느린 참가자보다 앞서 가는 한도(200초) 안에 들도록 합니다. `SECONDS`는 3600 이하입니다. `FACTOR`가 0.33이면 179초까지 가능합니다. 대상은 실행 중인 run에서 연결되어 있고 `RUNNING` 상태인 msensor(`MSENSOR_N`)여야 하며 ALPIDE 평면과 trigger 보드는 지원하지 않습니다. stop 요청, run 종료 또는 `cancel`로 throttle이 끝나며, throttle은 다음 run으로 넘어가지 않습니다. throttle 중에는 정체가 우선하며, throttle은 정체가 끝난 뒤 그 시점의 장치 위치에서 이어집니다. 정체 중에도 `cancel`을 포함한 throttle 요청에 응답합니다. 한도에 가까운 throttle은 공개 이미지에서 처음부터 끝까지 실행해 보지 않았습니다.
 
-명령은 throttle이 시작되면 `0`, 시작되지 않으면(실행 중 아님, 이미 throttle 중, 5초 안에 응답 없음) `1`, 잘못된 인수에 `2`를 반환합니다. 조작은 `command-history.jsonl`에 종류 `throttle`, producer, run, 초, factor, id(`--id`가 없으면 `operator-throttle`), `started_monotonic_ns`와 함께 한 줄로 남습니다. 끝은 `/tmp/session-run/throttle/PRODUCER.state.json`에 남습니다(`state` `ended`, `reason` `elapsed`, `cancelled` 또는 `run_ended`).
+명령은 throttle이 시작되면 `0`, 시작되지 않으면(실행 중 아님, 이미 throttle 중, 5초 안에 응답 없음) `1`, 잘못된 인수에 `2`를 반환합니다. 조작은 `command-history.jsonl`에 종류 `throttle`, producer, run, 초, factor, id(`--id`가 없으면 `operator-throttle`), `started_monotonic_ns`와 함께 한 줄로 남습니다. 종료 상태는 `/tmp/session-run/throttle/PRODUCER.state.json`에 남습니다(`state` `ended`, `reason` `elapsed`, `cancelled` 또는 `run_ended`).
 
 ## QA 결과 파일
 

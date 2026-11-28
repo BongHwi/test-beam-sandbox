@@ -26,7 +26,7 @@
 | 세션 | `scripts/build_session.sh` | 이미지를 빌드합니다 |
 | 세션 | `scripts/start_session.sh` | 셋업 파일로 세션을 시작합니다 |
 | 세션 | `scripts/attach_session.sh` | 도는 세션의 RunControl 화면(EUDAQ 모드) 또는 msensor 실행기(nestDAQ 모드)를 다시 보여 줍니다 |
-| 빔과 run | `scripts/session_control.sh` | 빔을 켜고 끄며 상태를 보여 줍니다; EUDAQ 모드에서는 run을 멈추고 되풀이하고 끝내고 다음 run의 설정과 빔 rate를 바꾸고 응답하지 않는 producer를 끝내며, 연습용으로 run 안에서 msensor를 정체시키거나 느리게 하거나 다음 configure를 실패하게 합니다; nestDAQ 모드에서는 run을 시작하고 멈추며 DQM 숫자를 출력합니다 |
+| 빔과 run | `scripts/session_control.sh` | 빔을 켜고 끄며 상태를 보여 줍니다; EUDAQ 모드에서는 run을 멈추고 되풀이하고 끝내고 다음 run의 설정과 빔 rate를 바꾸고 응답하지 않는 producer를 끝내며, 연습용으로 run 안에서 msensor를 정체시키거나 느리게 하거나 다음 configure가 실패하게 합니다; nestDAQ 모드에서는 run을 시작하고 멈추며 DQM 숫자를 출력합니다 |
 | 분석 | `scripts/align_session.sh` | 분석 geometry를 데이터에 맞춥니다(EUDAQ 모드) |
 | 분석 | `scripts/analyze_session.sh` | 현재 run이나 닫힌 run의 QA를 합니다(EUDAQ 모드) |
 | 데이터 | `python3 -m nestdaq_mode.extract` | nestDAQ 모드에서 저장한 파일에서 각 msensor와 trigger 보드의 msraw stream을 추출합니다 |
