@@ -1,5 +1,7 @@
 # SPDX-License-Identifier: LGPL-3.0-or-later
 """Virtual interface derived solely from the pinned public EUDAQ producer/decoder."""
+import collections
+import configparser
 import datetime
 import json
 import os
@@ -9,6 +11,28 @@ import threading
 import time
 
 _PARAMS=json.loads(pathlib.Path(__file__).with_name('response.json').read_text())
+
+def _pace_for(serial, socket_path):
+    """Stall and throttle requests of the producer reading this board, or None.
+
+    The session directory holds the source socket and init.ini; the producer is
+    the one whose serial is this board's. Without them (a board outside a session)
+    or without the msensor package, the board is never paced."""
+    root=os.path.dirname(socket_path)
+    cfg=configparser.ConfigParser(interpolation=None)
+    try:
+        cfg.read(os.path.join(root,'init.ini'))
+        from msensor.stall import Stall
+        from msensor.throttle import Throttle
+        from msensor.pace import Pace
+    except (ImportError,configparser.Error): return None
+    name=next((section[len('Producer.'):] for section in cfg.sections()
+               if section.startswith('Producer.') and cfg.get(section,'serial',fallback=None)==serial),None)
+    if name is None: return None
+    stall,throttle=Stall(root,name),Throttle(root,name)
+    stall.reset();throttle.reset()
+    # The board does not know the EUDAQ run number; requests are cleared at each arm.
+    return Pace(stall,throttle,None,lambda key,value:None)
 
 class _Value:
     def __init__(self, value=0, changed=None): self.value=value; self.changed=changed
@@ -47,6 +71,7 @@ class ALPIDEDAQBoard:
         if not isinstance(serial,str) or not serial: raise ValueError('serial required')
         self.serial=serial;self.registers={};self._lock=threading.RLock();self._connection=None;self._reader=None
         self._armed=False;self._stopping=False;self._finished=False;self._ack=None;self._event_count=0;self._stop_started=None
+        self._held=collections.deque();self._pace=None;self._source_done=False;self._pulled_ns=0
         self.trg=_Block();self.trg.ctrl=_Value(changed=self._trigger_control);self.trg.opcode=_Value();self.trg.rstrdobsy=_Pulse();self.trg.minspacing=_Value();self.trg.fixedbusy=_Value()
         self.trgseq=_Block();self.trgseq.dt_set=_Value();self.trgseq.ntrg_set=_Value();self.trgseq.stop=_Pulse()
         self.trgmon=_Block();self.trgmon.clr=_Pulse(changed=self._clear_counter);self.trgmon.lat=_Pulse();self.trgmon.regs={'events':_Counter(self)}
@@ -75,6 +100,7 @@ class ALPIDEDAQBoard:
                 if self._armed and not self._stopping:
                     self._stop_started=time.monotonic()
                     self._request({'op':'stop','serial':self.serial}); self._stopping=True
+                    if self._pace: self._pace.finish()
             else:
                 if self._armed: raise RuntimeError('already armed')
                 path=os.environ.get('VIRTUAL_ALPIDE_SOURCE_SOCKET')
@@ -87,6 +113,23 @@ class ALPIDEDAQBoard:
                     if self._reader: self._reader.close()
                     connection.close();self._connection=None;self._reader=None;raise
                 self._armed=True;self._stopping=False;self._finished=False;self._ack=None;self._event_count=0
+                self._held.clear();self._source_done=False;self._pulled_ns=0;self._pace=_pace_for(self.serial,path)
+    def _pull(self):
+        """Take every event the source has ready; return its last wait reply or None."""
+        while not self._source_done:
+            r=self._request({'op':'next','serial':self.serial,'ack':self._ack})
+            self._ack=None
+            if r.get('kind')=='event':
+                # Acknowledged at once, so the source is not held by a paced producer.
+                trigger=r['trigger'];self._ack=trigger;self._pulled_ns=r['time_ps']//1000
+                self._held.append((r['time_ps']//1000,encode_frame(trigger,r['time_ps'],r['pixels'],r.get('chipid',0x10))))
+                continue
+            if r.get('kind')=='finished':
+                self._source_done=True;self._reader.close();self._connection.close();self._reader=None;self._connection=None
+                return None
+            if r.get('kind')!='wait':raise RuntimeError('invalid stimulus response')
+            return r
+        return None
     def event_read(self):
         while True:
             with self._lock:
@@ -97,17 +140,19 @@ class ALPIDEDAQBoard:
                         time.sleep(.05)
                         return b''
                     raise RuntimeError('board is not armed')
-                r=self._request({'op':'next','serial':self.serial,'ack':self._ack})
-                self._ack=None
-                if r.get('kind')=='event':
-                    trigger=r['trigger']; raw=encode_frame(trigger,r['time_ps'],r['pixels'],r.get('chipid',0x10));self._ack=trigger;self._event_count+=1;return raw
-                if r.get('kind')=='finished':
-                    self._armed=False;self._finished=True;self._reader.close();self._connection.close();self._reader=None;self._connection=None;return b''
-                if r.get('kind')!='wait':raise RuntimeError('invalid stimulus response')
+                # Read ahead of the producer only while paced; otherwise a slow reader
+                # holds the source as before.
+                paced=self._pace is not None and (self._pace.stalled or self._pace.throttled)
+                r=self._pull() if paced or not self._held else None
+                count=self._pace.release(self._held,lambda item:item[0],self._pulled_ns) if self._pace else len(self._held)
+                if count:
+                    self._event_count+=1;return self._held.popleft()[1]
+                if self._source_done and not self._held:
+                    self._armed=False;self._finished=True;return b''
                 stopping=self._stopping
                 if stopping and time.monotonic()-self._stop_started>12: raise TimeoutError('stimulus drain deadline exceeded')
                 # Wake for the next scheduled trigger instead of a fixed 50 ms period.
-                delay=min(.05,max(.001,r.get('retry_ps',50_000_000_000)/1e12))
+                delay=min(.05,max(.001,(r or {}).get('retry_ps',1_000_000_000)/1e12))
             time.sleep(delay)
             if not stopping:return b''
     def power_on(self): pass
@@ -116,7 +161,7 @@ class ALPIDEDAQBoard:
     def purge_events(self):
         with self._lock:
             if self._armed: raise RuntimeError('cannot purge an armed board')
-            self._ack=None;self._finished=False
+            self._ack=None;self._finished=False;self._held.clear()
     def alpide_cmd_issue(self, cmd): pass
     def alpide_reg_write(self,addr,value,chipid=0x10): self.registers[(int(chipid),int(addr))]=int(value)
     def alpide_reg_read(self,addr,chipid=0x10): return self.registers.get((int(chipid),int(addr)),0)

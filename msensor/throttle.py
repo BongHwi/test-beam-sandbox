@@ -1,12 +1,12 @@
 # SPDX-License-Identifier: LGPL-3.0-or-later
-"""A timed rate limit of one msensor within the current run.
+"""A timed rate limit of one producer (an msensor or an ALPIDE plane) within the current run.
 
 The operator command ``session_control.sh NAME throttle PRODUCER --factor F SECONDS``
-leaves a request file; the producer reads it from its run loop. While throttled
-the producer keeps answering the stimulus source and stays in the run, but it
-processes the run time only ``F`` times as fast as the wall clock, so it sends
-about ``F`` times its usual event rate. The events it has not processed are kept
-and sent after the throttle, in order, as after a stall.
+leaves a request file; the msensor producer or the virtual ALPIDE board reads it.
+While throttled the device keeps reading the stimulus source, so the source and
+the other producers keep their pace, but it sends the run time only ``F`` times
+as fast as the wall clock, about ``F`` times its usual event rate. The events it
+has not sent are kept and sent after the throttle, in order, as after a stall.
 """
 import json
 import time
@@ -74,7 +74,7 @@ class Throttle:
             seconds = float(request['seconds'])
             ident = request['id']
             factor = None if seconds == 0 else float(request['factor'])
-            if request.get('run') != run or (seconds != 0 and check(seconds, factor) is not None):
+            if (run is not None and request.get('run') != run) or (seconds != 0 and check(seconds, factor) is not None):
                 raise ValueError('request does not apply to this run')
         except (OSError, ValueError, KeyError, TypeError):
             self.info = {'format': 1}
