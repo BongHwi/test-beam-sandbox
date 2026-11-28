@@ -8,6 +8,7 @@ through an environment variable and are never included in diagnostics.
 import argparse
 from collections import deque
 import copy
+import datetime
 import json
 import os
 from pathlib import Path
@@ -57,6 +58,7 @@ class Session:
         self.join_deadline = None
         self.missing = set()
         self.lead_logged = False
+        self.spike_next = 0
         self.truth_spool = None
         self.particle_spool = None
         self.extra_crossings = []
@@ -236,6 +238,7 @@ class Session:
         self.serial_number += 1
         self.beam.begin(self.serial_number)
         self.started = time.monotonic_ns()
+        self.spike_next = 0
         for client in self.clients.values():
             client['last_seen'] = time.monotonic()
         self.frames = {d.id: {} for d in self.transport.spec.detectors}
@@ -249,6 +252,30 @@ class Session:
         if self.truth_dir and trigger:
             self.truth_dir.mkdir(parents=True, exist_ok=True)
             self.particle_spool = (self.truth_dir / ('.particles-' + self.instance + '.jsonl')).open('w+', encoding='utf-8')
+
+    def _log_spikes(self, end_ps):
+        """Write a rate_spike line when the source reaches the start of a rate spike.
+
+        The times are those of the setup profile in run time of the source, and the
+        monotonic time at which a paced source passes them; the rates are nominal.
+        """
+        profile = self.private.get('rate_profile')
+        if not profile or not self.continuous or self.event_log is None:
+            return
+        first = round(float(profile['first_s']) * 1_000_000_000_000)
+        period = round(float(profile['period_s']) * 1_000_000_000_000)
+        length = round(float(profile['length_s']) * 1_000_000_000_000)
+        runs = sorted({c['run'] for c in self.clients.values() if c['run'] is not None})
+        while first + self.spike_next * period < end_ps:
+            start = first + self.spike_next * period
+            with self.event_log.open('a', encoding='utf-8') as out:
+                out.write(json.dumps({'kind': 'rate_spike', 'session_run': self.serial_number,
+                                      'eudaq_runs': runs, 'spike': self.spike_next,
+                                      'start_ps': start, 'end_ps': start + length,
+                                      'factor': profile['factor'],
+                                      'start_monotonic_ns': self.started + start // 1000,
+                                      'written_utc': datetime.datetime.now(datetime.timezone.utc).isoformat()}) + '\n')
+            self.spike_next += 1
 
     def _rate(self):
         """The rate of the next run, its nominal value, and whether it differs from the setup.
@@ -360,6 +387,7 @@ class Session:
         end_ps = min(elapsed_ps, limit_ps, slowest_ps + lead_ps)
         end_ps = max(self.clock_ps, end_ps)
         self.beam.advance(end_ps)
+        self._log_spikes(end_ps)
         frames = self.transport.advance_to(end_ps)
         for detector, rows in frames.items():
             self.frames[detector].update((frame.trigger_id, frame) for frame in rows)
