@@ -88,6 +88,24 @@ scripts/session_control.sh public-session stall MSENSOR_0 cancel
 
 명령은 정체가 시작되면 `0`, 시작되지 않으면(실행 중 아님, 이미 정체 중, 5초 안에 응답 없음) `1`, 잘못된 인수에 `2`를 반환합니다. 조작은 `command-history.jsonl`에 종류 `stall`, producer, run, 초, id(`--id`가 없으면 `operator-stall`), producer의 시작 시각 `started_monotonic_ns`와 함께 한 줄로 남습니다. 끝은 거기에 없고 `/tmp/session-run/stall/PRODUCER.state.json`(`state`가 `ended`, `reason`이 `elapsed`, `cancelled` 또는 `run_ended`)에 있습니다.
 
+## run 안에서 느려진 장치
+
+`throttle`은 msensor 하나가 연결과 `RUNNING` 상태, 빔을 그대로 둔 채 정해진 시간 동안 event의 일부만 내보내게 합니다. 한 readout 시스템의 bridge 소프트웨어가 rate를 제한하는 경우와 같습니다. 정체와 달리 장치는 계속 보내며 느려질 뿐입니다:
+
+```sh
+# MSENSOR_0은 현재 run에서 150초 동안 event의 약 3분의 1만 내보냅니다.
+scripts/session_control.sh public-session throttle MSENSOR_0 --factor 0.33 150 --id practice-throttle
+
+# throttle을 일찍 끝냅니다.
+scripts/session_control.sh public-session throttle MSENSOR_0 cancel
+```
+
+`FACTOR`는 0보다 크고 1보다 작습니다. producer는 run 시간을 벽시계의 `FACTOR`배 속도로만 처리하므로 그 data event 수는 평소의 약 `FACTOR`배로 늘고 다른 producer는 평소 rate를 유지합니다. `run.events`는 producer 수 가운데 가장 작은 값이라 느린 장치를 따르며, producer의 상태 필드 `throttled`는 `1`입니다. 처리하지 않은 event는 버리지 않고 순서대로 보관했다가 throttle 뒤에 보내므로 그때 수가 빠르게 늘고, run은 정해진 event 수에서 하나의 run으로 닫힙니다. event를 버리지 않는 이유는 공개 collector가 trigger 번호를 비교하지 않고 각 producer의 다음 event를 하나씩 모아 event를 만들기 때문입니다. event가 하나 빠지면 그 장치의 이후 event가 모두 어긋납니다. collector의 큐 길이가 10초 이상 다르면 RunControl 화면의 collector 줄에 큐 길이와 함께 `Warning! Out of sync!`가 보이며, 빔 테스트에서 한 시스템이 뒤처질 때와 같습니다.
+
+밀린 양 `SECONDS x (1 - FACTOR)`는 정체의 한도인 120초까지이며, source가 가장 느린 참가자보다 앞서 가는 한도(200초) 안에 있게 합니다. `SECONDS`는 3600 이하입니다. `FACTOR` 0.33이면 179초까지 됩니다. 대상은 실행 중인 run에서 연결되어 `RUNNING`인 msensor(`MSENSOR_N`)여야 하며 ALPIDE 평면과 trigger 보드는 지원하지 않습니다. stop 요청, run의 끝, `cancel`이 throttle을 끝내며 throttle은 다음 run으로 넘어가지 않습니다. throttle 중의 정체가 우선하며 throttle은 그 뒤에 이어집니다. 한도에 가까운 throttle은 공개 이미지에서 처음부터 끝까지 실행해 보지 않았습니다.
+
+명령은 throttle이 시작되면 `0`, 시작되지 않으면(실행 중 아님, 이미 throttle 중, 5초 안에 응답 없음) `1`, 잘못된 인수에 `2`를 반환합니다. 조작은 `command-history.jsonl`에 종류 `throttle`, producer, run, 초, factor, id(`--id`가 없으면 `operator-throttle`), `started_monotonic_ns`와 함께 한 줄로 남습니다. 끝은 `/tmp/session-run/throttle/PRODUCER.state.json`에 남습니다(`state` `ended`, `reason` `elapsed`, `cancelled` 또는 `run_ended`).
+
 ## QA 결과 파일
 
 QA는 실행할 때마다 세션 컨테이너의 `/tmp/session-run/qa/latest.json`(마지막 QA)을 쓰고, `status`가 `ok`이면 `/tmp/session-run/qa/history.jsonl`에 한 줄을 더합니다. 다음 항목이 유지됩니다:

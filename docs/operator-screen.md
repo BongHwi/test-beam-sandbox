@@ -88,6 +88,24 @@ scripts/session_control.sh public-session stall MSENSOR_0 cancel
 
 The command exits with 0 when the producer started the stall, 1 when it was not started (not running, already stalled, no answer within 5 s) and 2 for invalid arguments. The operation is a line of `command-history.jsonl` with kind `stall`, the producer, the run, the seconds, the id (`operator-stall` without `--id`) and the producer's start time `started_monotonic_ns`; the end is not recorded there but in `/tmp/session-run/stall/PRODUCER.state.json` (`state` `ended` with `reason` `elapsed`, `cancelled` or `run_ended`).
 
+## A slow device within the run
+
+`throttle` makes one msensor deliver only a fraction of its events for a given time while it stays connected and `RUNNING`, with the beam unchanged, as when the bridge software of one readout system limits its rate. Unlike a stall the device keeps sending, only more slowly:
+
+```sh
+# MSENSOR_0 delivers about a third of its events for 150 s of the current run.
+scripts/session_control.sh public-session throttle MSENSOR_0 --factor 0.33 150 --id practice-throttle
+
+# End the throttle early.
+scripts/session_control.sh public-session throttle MSENSOR_0 cancel
+```
+
+`FACTOR` is above 0 and below 1. The producer processes the run time only `FACTOR` times as fast as the wall clock, so its data event count grows at about `FACTOR` times its usual rate while the other producers keep their rate. `run.events` is the smallest producer count and follows the slow device, and the status field `throttled` of the producer is `1`. The events it has not processed are not discarded: they are kept in order and sent after the throttle, so its count then rises quickly, and the run closes as one run at its event count. Events are not dropped, because the public collector builds each event from the next event of every producer without comparing trigger numbers; a missing event would shift every later event of that device. While the queues of the collector differ for 10 s or more, the collector line on the RunControl screen shows `Warning! Out of sync!` with the queue lengths, as at a test beam when one system falls behind.
+
+The backlog, `SECONDS x (1 - FACTOR)`, is at most 120 s, the limit of a stall, which keeps the source within its 200 s lead over the slowest participant; `SECONDS` is at most 3600. With `FACTOR` 0.33 this allows up to 179 s. The producer must be an msensor (`MSENSOR_N`) connected and `RUNNING` in a running run; ALPIDE planes and the trigger board are not supported. A stop request, the end of the run or `cancel` ends the throttle; a throttle never reaches the next run. A stall during a throttle takes precedence; the throttle continues after it. A throttle near the limit has not been run end to end in the public images.
+
+The command exits with 0 when the producer started the throttle, 1 when it was not started (not running, already throttled, no answer within 5 s) and 2 for invalid arguments. The operation is a line of `command-history.jsonl` with kind `throttle`, the producer, the run, the seconds, the factor, the id (`operator-throttle` without `--id`) and `started_monotonic_ns`; the end is recorded in `/tmp/session-run/throttle/PRODUCER.state.json` (`state` `ended` with `reason` `elapsed`, `cancelled` or `run_ended`).
+
 ## QA result files
 
 Each QA writes `/tmp/session-run/qa/latest.json` (the last QA) in the session container and, when its `status` is `ok`, adds one line to `/tmp/session-run/qa/history.jsonl`. These items are kept:
