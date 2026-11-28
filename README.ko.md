@@ -44,7 +44,7 @@ scripts/analyze_session.sh public-session
 - [따라 하기](docs/ko/walkthrough.md): 터미널(EUDAQ, nestDAQ)과 브라우저에서 세션을 단계별로 진행합니다.
 - [DAQ 모드](docs/ko/daq-modes.md): EUDAQ 모드와 nestDAQ 모드의 비교, 그리고 샌드박스와 실제 빔 테스트의 대응.
 - [참조](docs/ko/reference.md): 켜져 있는 것, 스크립트, 각 부분이 맞물리는 방식과 저장소 구성.
-- [운영 화면](docs/ko/operator-screen.md): 창과 키, 빔과 run 명령, QA 출력과 결과 파일.
+- [운영 화면](docs/ko/operator-screen.md): 창과 키, 빔과 run 명령, 연습용 고장(정체, throttle, configure 실패), QA 출력과 결과 파일.
 - [셋업 파일](docs/ko/setup-file.md): 장치, 설정, run 길이, 빔과 `scripts/setup_session.sh`.
 - [nestDAQ 모드](docs/ko/nestdaq.md): nestDAQ로 msensor를 읽는 세션의 셋업, trigger 보드(선택 사항), run, 화면, 데이터, frame builder와 한계.
 - [정렬](docs/ko/alignment.md): 장치의 위치를 왜, 어떻게 찾는지.

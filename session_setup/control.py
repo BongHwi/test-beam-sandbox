@@ -16,17 +16,23 @@ import sys
 
 root=Path('/tmp/session-run')
 parser=argparse.ArgumentParser(description=__doc__)
-parser.add_argument('action',choices=('status','on','off','beam-status','stop','repeat','terminate','set','settings','end-producer','stall'))
+parser.add_argument('action',choices=('status','on','off','beam-status','stop','repeat','terminate','set','settings','end-producer','stall','throttle','fault'))
 parser.add_argument('rest',nargs='*')
 parser.add_argument('--json',action='store_true',help='emit the existing machine-readable beam response')
+parser.add_argument('--message',help='message of an error fault (at most 200 characters)')
+parser.add_argument('--factor',type=float,help='rate factor of a throttle, above 0 and below 1')
 parser.add_argument('--id',help='id of an on, off, stop, repeat or terminate request (letters, digits, ., -, _; at most 64)')
-args=parser.parse_args();action=args.action
+args=parser.parse_intermixed_args();action=args.action
 if (root/'daq-mode').is_file() and (root/'daq-mode').read_text().strip() == 'nestdaq' and action not in ('on','off','beam-status'):
     print('error: this command is for the EUDAQ mode; in the nestDAQ mode use: scripts/session_control.sh NAME nestdaq start|stop|status [--json]',file=sys.stderr);raise SystemExit(2)
 # Run requests of the RunControl control socket, with the id each one carries by default.
 RUN_INTENTS={'stop':('stop_next','operator-stop'),'repeat':('repeat','operator-repeat'),'terminate':('terminate','operator-terminate')}
-if args.id is not None and action not in (*RUN_INTENTS, 'on', 'off', 'set', 'end-producer', 'stall'):
-    print('--id applies only to on, off, stop, repeat, terminate, set, end-producer and stall',file=sys.stderr);raise SystemExit(2)
+if args.id is not None and action not in (*RUN_INTENTS, 'on', 'off', 'set', 'end-producer', 'stall', 'throttle', 'fault'):
+    print('--id applies only to on, off, stop, repeat, terminate, set, end-producer, stall, throttle and fault',file=sys.stderr);raise SystemExit(2)
+if args.message is not None and action != 'fault':
+    print('--message applies only to fault',file=sys.stderr);raise SystemExit(2)
+if args.factor is not None and action != 'throttle':
+    print('--factor applies only to throttle',file=sys.stderr);raise SystemExit(2)
 if args.id is not None and not re.fullmatch(r'[A-Za-z0-9._-]{1,64}',args.id):
     print('request not sent: --id must be 1 to 64 letters, digits, ., - or _',file=sys.stderr);raise SystemExit(2)
 if action in ('set','settings'):
@@ -39,7 +45,7 @@ if action in ('set','settings'):
         else:
             if args.json: parser.error('--json does not apply to set')
             parts=args.rest
-            if len(parts)==3 and parts[0] in ('run','trigger'): section,item,value=parts
+            if len(parts)==3 and parts[0] in ('run','trigger','beam'): section,item,value=parts
             elif len(parts)==4 and parts[0] in ('alpide','msensor'):
                 section=' '.join(parts[:2]);item,value=parts[2:]
             else: parser.error('invalid set arguments')
@@ -92,15 +98,8 @@ if action=='end-producer':
         append(root,'end_producer',args.id or 'operator-end-producer',producer=producer,pid=pid,signal=used,ended=ended)
     print('RunControl shows it as disconnected. Next steps: "A producer stops responding" in docs/operator-screen.md.')
     raise SystemExit(result)
-if action=='stall':
-    from msensor import stall as stall_mod
-    from session_setup.command_history import append
-    if args.json or len(args.rest)!=2: parser.error('usage: stall PRODUCER SECONDS|cancel')
-    producer,length=args.rest
-    try:seconds=0.0 if length=='cancel' else float(length)
-    except ValueError:seconds=-1.0
-    if not 0<=seconds<=stall_mod.MAX_SECONDS or (seconds==0 and length!='cancel'):
-        print(f'request not sent: SECONDS must be above 0 and at most {stall_mod.MAX_SECONDS}, or "cancel"',file=sys.stderr);raise SystemExit(2)
+def running_msensor(producer):
+    """The run number when producer is an msensor connected and RUNNING in a running run; exits otherwise."""
     cfg=configparser.ConfigParser(interpolation=None);cfg.read(root/'init.ini')
     names=[x.strip() for key in ('dataproducers','moreproducers') for x in cfg.get('RunControl',key,fallback='').split(',') if x.strip()]
     msensors=[n for n in names if n.startswith('MSENSOR_')]
@@ -112,6 +111,17 @@ if action=='stall':
     if status.get('rc_state')!='RUNNING' or entry is None or not entry['connected'] or entry['state']!='RUNNING':
         print(f'request not sent: {producer} must be connected and RUNNING in a running run',file=sys.stderr);raise SystemExit(1)
     run=status['run']['number']
+    return run
+if action=='stall':
+    from msensor import stall as stall_mod
+    from session_setup.command_history import append
+    if args.json or len(args.rest)!=2: parser.error('usage: stall PRODUCER SECONDS|cancel')
+    producer,length=args.rest
+    try:seconds=0.0 if length=='cancel' else float(length)
+    except ValueError:seconds=-1.0
+    if not 0<=seconds<=stall_mod.MAX_SECONDS or (seconds==0 and length!='cancel'):
+        print(f'request not sent: SECONDS must be above 0 and at most {stall_mod.MAX_SECONDS}, or "cancel"',file=sys.stderr);raise SystemExit(2)
+    run=running_msensor(producer)
     try:previous=json.loads((root/'stall'/(producer+'.state.json')).read_text())
     except (OSError,ValueError):previous={}
     if seconds>0 and previous.get('state')=='active' and previous.get('run')==run:
@@ -126,6 +136,78 @@ if action=='stall':
         print(f'Stall of {producer} not started: {answer.get("reason","rejected")}',file=sys.stderr);raise SystemExit(1)
     append(root,'stall',ident,producer=producer,run=run,seconds=seconds,started_monotonic_ns=answer.get('started_monotonic_ns'))
     print(f'{producer} stalled for {length} s in run {run}; it keeps answering and continues in the same run.')
+    raise SystemExit(0)
+if action=='throttle':
+    from msensor import throttle as throttle_mod
+    from session_setup.command_history import append
+    usage='usage: throttle PRODUCER --factor FACTOR SECONDS | throttle PRODUCER cancel'
+    if args.json or len(args.rest)!=2: parser.error(usage)
+    producer,length=args.rest
+    if length=='cancel':
+        if args.factor is not None: parser.error(usage)
+        seconds=0.0;factor=None
+    else:
+        try:seconds=float(length)
+        except ValueError:parser.error(usage)
+        if args.factor is None: parser.error(usage)
+        factor=args.factor
+        reason=throttle_mod.check(seconds,factor)
+        if reason: print('request not sent: '+reason,file=sys.stderr);raise SystemExit(2)
+    run=running_msensor(producer)
+    try:previous=json.loads((throttle_mod.directory(root)/(producer+'.state.json')).read_text())
+    except (OSError,ValueError):previous={}
+    if seconds>0 and previous.get('state')=='active' and previous.get('run')==run:
+        print(f'request not sent: {producer} is already throttled (id {previous.get("id")}); cancel it first',file=sys.stderr);raise SystemExit(1)
+    ident=args.id or ('operator-throttle' if seconds>0 else 'operator-throttle-cancel')
+    answer=throttle_mod.submit(root,producer,seconds,factor,run,ident)
+    if answer is None:
+        print(f'{producer} did not answer within 5 s; no throttle started. The producer may be an older build or not throttled in this run.',file=sys.stderr);raise SystemExit(1)
+    if seconds==0:
+        print(f'Throttle of {producer} cancelled' if answer.get('state')=='ended' else f'Nothing to cancel: {answer.get("reason","no throttle in progress")}');raise SystemExit(0 if answer.get('state')=='ended' else 1)
+    if answer.get('state')!='active':
+        print(f'Throttle of {producer} not started: {answer.get("reason","rejected")}',file=sys.stderr);raise SystemExit(1)
+    append(root,'throttle',ident,producer=producer,run=run,seconds=seconds,factor=factor,started_monotonic_ns=answer.get('started_monotonic_ns'))
+    print(f'{producer} throttled to {factor:g} of its rate for {length} s in run {run}; it stays RUNNING and sends the rest after the throttle.')
+    raise SystemExit(0)
+if action=='fault':
+    from msensor import fault as fault_mod
+    from session_setup.command_history import append
+    usage='usage: fault PRODUCER error [--message TEXT] | fault PRODUCER hang | fault PRODUCER cancel | fault list'
+    if args.json: parser.error(usage)
+    if args.rest==['list']:
+        if args.id is not None or args.message is not None: parser.error(usage)
+        rows=fault_mod.listing(root)
+        armed=[r for r in rows if 'state' not in r];used=[r for r in rows if r.get('state')=='consumed']
+        print('Armed for the next configure:'+('' if armed else ' none'))
+        for r in armed:print(f"  {r['producer']} {r['mode']}"+(f" \"{r['message']}\"" if r.get('message') else '')+f" (id {r['id']}, armed {r['armed_utc']})")
+        print('Last consumed:'+('' if used else ' none'))
+        for r in used:print(f"  {r['producer']} {r['mode']} (id {r['id']}, at configure {r['consumed_utc']})")
+        raise SystemExit(0)
+    if len(args.rest)!=2 or args.rest[1] not in ('error','hang','cancel'): parser.error(usage)
+    producer,mode=args.rest
+    if args.message is not None and (mode!='error' or not args.message.strip() or len(args.message)>200 or re.search(r'[\r\n]',args.message)):
+        print('request not sent: --message applies to error and is 1 to 200 characters on one line',file=sys.stderr);raise SystemExit(2)
+    cfg=configparser.ConfigParser(interpolation=None);cfg.read(root/'init.ini')
+    names=[x.strip() for key in ('dataproducers','moreproducers') for x in cfg.get('RunControl',key,fallback='').split(',') if x.strip()]
+    msensors=[n for n in names if n.startswith('MSENSOR_')]
+    if producer not in msensors:
+        print(f"unknown or unsupported producer: {producer}; msensor producers of this session: "+(', '.join(msensors) or 'none'),file=sys.stderr);raise SystemExit(2)
+    if mode=='cancel':
+        if args.id is not None: parser.error(usage)
+        record=fault_mod.cancel(root,producer)
+        if record is None:print(f'Nothing to cancel: no fault is armed for {producer}');raise SystemExit(1)
+        append(root,'fault_cancel',record['id'],producer=producer,mode=record['mode'])
+        print(f"Fault {record['mode']} of {producer} cancelled (id {record['id']})");raise SystemExit(0)
+    try:state=json.loads((root/'status.json').read_text()).get('rc_state')
+    except (OSError,ValueError):state=None
+    if state in ('TERMINATED','ERROR'):
+        print(f'request not sent: RunControl is {state}; no further configure will happen',file=sys.stderr);raise SystemExit(1)
+    ident=args.id or 'operator-fault'
+    record=fault_mod.arm(root,producer,mode,ident,args.message)
+    append(root,'fault',ident,producer=producer,mode=mode,**({'message':record['message']} if mode=='error' else {}))
+    effect=('fails with the message: '+record['message']) if mode=='error' else 'does not answer'
+    print(f'Armed: the next configure of {producer} {effect}. The current run is not changed; the fault applies when RunControl configures the next run.')
+    print('With the public RunControl a failed or unanswered configure ends the run sequence of the session; see "A start that fails" in docs/operator-screen.md.')
     raise SystemExit(0)
 if action=='status':
     print((root/'status.json').read_text());raise SystemExit(0)

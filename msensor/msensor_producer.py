@@ -12,6 +12,8 @@ from msensor.device import MSensorDevice
 from msensor.source import SyntheticSource
 from msensor.session_source import SessionSource
 from msensor.stall import Stall
+from msensor.throttle import Throttle
+from msensor.fault import consume as consume_fault
 
 def send_immediately():
     """Disable delayed coalescing of small writes on this process's TCP sockets.
@@ -51,6 +53,16 @@ class MSensorProducer(pyeudaq.Producer):
         self.init=parse_config(self.GetInitConfiguration().as_dict())
 
     def DoConfigure(self):
+        if os.environ.get('SESSION_SOURCE_SOCKET'):
+            fault = consume_fault(os.path.dirname(os.environ['SESSION_SOURCE_SOCKET']), self.name)
+            if fault is not None and fault['mode'] == 'error':
+                # The public producer base reports the fixed status message "Configuration Error";
+                # the cause goes to the EUDAQ log, as from a device library.
+                pyeudaq.EUDAQ_ERROR(self.name + ': ' + fault['message'])
+                raise RuntimeError(fault['message'])
+            if fault is not None:
+                # No answer to configure: the EUDAQ command thread of this producer stays here.
+                while True: time.sleep(1)
         run_config=parse_config(self.GetConfiguration().as_dict())
         settings=dict(self.init); settings.update(run_config)
         if SOURCE_KEYS & settings.keys(): raise ValueError('source settings must be passed via MSENSOR_SOURCE_CONFIG_JSON to prevent EUDAQ tag leakage')
@@ -78,11 +90,15 @@ class MSensorProducer(pyeudaq.Producer):
                   else SyntheticSource(self.device.config))
         self.device.arm(self.GetRunNumber(), source)
         self._run = self.GetRunNumber()
-        self._stall = None
+        self._stall = self._throttle = None
         if isinstance(source, SessionSource):
-            self._stall = Stall(os.path.dirname(os.environ['SESSION_SOURCE_SOCKET']), self.name)
+            folder = os.path.dirname(os.environ['SESSION_SOURCE_SOCKET'])
+            self._stall = Stall(folder, self.name)
             self._stall.reset()
             self.SetStatusTag('stalled', '0')
+            self._throttle = Throttle(folder, self.name)
+            self._throttle.reset()
+            self.SetStatusTag('throttled', '0')
         begin={'readout_mode':self.device.config['readout_mode'],'settings':self.device.detector,'config_hash':self.device.config_hash}
         if self.device.stream:
             begin.update(stream_id=self.device.stream_id,stream_file=self.device.stream.path.name,window_length_ns=self.device.config['window_length_ns'])
@@ -130,16 +146,33 @@ class MSensorProducer(pyeudaq.Producer):
     def _session_runloop(self):
         source = self.device.source
         stalled = False
+        throttle_base = None  # (wall ns, device time ns) where the current throttle began
+        throttled = False
         while self.running:
             # A timed stall keeps answering the source (so the producer stays in the run)
             # but neither processes nor sends events; they are sent after the stall.
             if self._stall.active(self._run):
                 if not stalled: stalled = True; self.SetStatusTag('stalled', '1')
+                # Throttle requests are answered during a stall too; a throttle restarts its
+                # clock after the stall, so the stall does not count as throttled time.
+                if self._throttle.active(self._run) is None and throttled:
+                    throttled = False; self.SetStatusTag('throttled', '0')
+                throttle_base = None
                 source.poll()
                 time.sleep(.001)
                 continue
             if stalled: stalled = False; self.SetStatusTag('stalled', '0')
             target = source.watermark_ns()
+            # A throttle keeps answering the source but processes the run time only
+            # factor times as fast as the wall clock; the rest is sent after it.
+            factor = self._throttle.active(self._run)
+            if factor is not None:
+                now = time.monotonic_ns()
+                if throttle_base is None: throttle_base = (now, self.device.time)
+                if not throttled: throttled = True; self.SetStatusTag('throttled', '1')
+                target = min(target, throttle_base[1] + int((now - throttle_base[0]) * factor))
+            elif throttled:
+                throttle_base = None; throttled = False; self.SetStatusTag('throttled', '0')
             if target > self.device.time:
                 self._send(self.device.advance_to(target))
                 source.mark_processed(self.device.time)
@@ -149,6 +182,7 @@ class MSensorProducer(pyeudaq.Producer):
                 self.SetStatusMsg('source_finished')
             time.sleep(.001)
         self._stall.finish()
+        self._throttle.finish()
         source.stop()
         source.poll()
         if source.end_ns() > self.device.time:

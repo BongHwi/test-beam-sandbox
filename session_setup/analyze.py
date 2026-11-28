@@ -185,6 +185,12 @@ if raw.with_suffix('.conf').is_file() and (root/'setup.json').is_file():
     from session_setup.run_settings import setup as original_setup, read_conf, changes
     initial=original_setup(root)
     settings_changed=changes(initial,read_conf(initial,raw.with_suffix('.conf')))
+    from session_setup.run_settings import run_beam_rate
+    number=int(re.fullmatch(r'run0*(\d+)\.raw',raw.name).group(1))
+    rate=run_beam_rate(root,initial,number)
+    if rate!=initial['beam']['rate_hz']:
+        from session_setup.setupfile import _text
+        settings_changed.append({'section':'beam','item':'rate_hz','value':_text(rate),'setup':_text(initial['beam']['rate_hz'])})
 RESULT['settings_changed']=settings_changed
 
 def settings_summary():

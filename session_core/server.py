@@ -8,6 +8,7 @@ through an environment variable and are never included in diagnostics.
 import argparse
 from collections import deque
 import copy
+import datetime
 import json
 import os
 from pathlib import Path
@@ -23,8 +24,9 @@ from .transport import Transport
 
 
 class Session:
-    def __init__(self, geometry, private, beam, truth_dir=None, event_log=None):
+    def __init__(self, geometry, private, beam, truth_dir=None, event_log=None, rate_file=None):
         self.geometry = geometry
+        self.rate_file = Path(rate_file) if rate_file else None
         self.continuous = bool(geometry.get('continuous', False))
         if self.continuous and geometry.get('clock', 'paced') != 'paced':
             raise ValueError('continuous sessions require a paced clock')
@@ -56,6 +58,7 @@ class Session:
         self.join_deadline = None
         self.missing = set()
         self.lead_logged = False
+        self.spike_next = 0
         self.truth_spool = None
         self.particle_spool = None
         self.extra_crossings = []
@@ -193,7 +196,7 @@ class Session:
             settings[key] = self.private[key]
         for key in ('position_mm', 'direction', 'phase_space_covariance'):
             settings['beam'][key] = self.private['beam'][key]
-        settings['timeline']['rate_hz'] = self.private['rate_hz']
+        settings['timeline']['rate_hz'], nominal, changed = self._rate()
         by_detector = {self.expected[s]['detector']: c for s, c in self.clients.items()}
         for detector in settings['detectors']:
             client = by_detector.get(detector['id'])
@@ -208,12 +211,23 @@ class Session:
             }
             detector['readout'] = {'model': 'triggered',
                                    'gate_ps': response.get('gate_ps', 1)}
+        if nominal is not None:
+            # The nominal rate of each run (never the private rate), for settings and QA.
+            runs = sorted({c['run'] for c in self.clients.values() if c['run'] is not None})
+            with (self.rate_file.parent / 'beam-runs.jsonl').open('a', encoding='utf-8') as out:
+                out.write(json.dumps({'session_run': self.serial_number + 1, 'eudaq_runs': runs,
+                                      'nominal_rate_hz': nominal}) + '\n')
+        if changed and self.event_log is not None:
+            with self.event_log.open('a', encoding='utf-8') as out:
+                out.write(json.dumps({'kind': 'beam_rate', 'session_run': self.serial_number + 1,
+                                      'nominal_rate_hz': nominal}) + '\n')
         trigger = copy.deepcopy(self.geometry.get('trigger'))
         source = 'board' if trigger and self.board_logic is not None else 'setup'
         if trigger and self.board_logic is not None:
             trigger.update(self.board_logic)
         busy_ps = max((c['response'].get('gate_ps', 0) for c in self._active()), default=0)
-        self.transport = (LiveTransport(settings, self.beam.active_at, trigger, busy_ps) if self.continuous
+        self.transport = (LiveTransport(settings, self.beam.active_at, trigger, busy_ps,
+                                        self.private.get('rate_profile')) if self.continuous
                           else Transport(settings, self.beam.active_at, trigger, busy_ps))
         self.extra_crossings = []
         self.extra_base = 0
@@ -224,6 +238,7 @@ class Session:
         self.serial_number += 1
         self.beam.begin(self.serial_number)
         self.started = time.monotonic_ns()
+        self.spike_next = 0
         for client in self.clients.values():
             client['last_seen'] = time.monotonic()
         self.frames = {d.id: {} for d in self.transport.spec.detectors}
@@ -237,6 +252,51 @@ class Session:
         if self.truth_dir and trigger:
             self.truth_dir.mkdir(parents=True, exist_ok=True)
             self.particle_spool = (self.truth_dir / ('.particles-' + self.instance + '.jsonl')).open('w+', encoding='utf-8')
+
+    def _log_spikes(self, end_ps):
+        """Write a rate_spike line when the source reaches the start of a rate spike.
+
+        The times are those of the setup profile in run time of the source, and the
+        monotonic time at which a paced source passes them; the rates are nominal.
+        """
+        profile = self.private.get('rate_profile')
+        if not profile or not self.continuous or self.event_log is None:
+            return
+        first = round(float(profile['first_s']) * 1_000_000_000_000)
+        period = round(float(profile['period_s']) * 1_000_000_000_000)
+        length = round(float(profile['length_s']) * 1_000_000_000_000)
+        runs = sorted({c['run'] for c in self.clients.values() if c['run'] is not None})
+        while first + self.spike_next * period < end_ps:
+            start = first + self.spike_next * period
+            with self.event_log.open('a', encoding='utf-8') as out:
+                out.write(json.dumps({'kind': 'rate_spike', 'session_run': self.serial_number,
+                                      'eudaq_runs': runs, 'spike': self.spike_next,
+                                      'start_ps': start, 'end_ps': start + length,
+                                      'factor': profile['factor'],
+                                      'start_monotonic_ns': self.started + start // 1000,
+                                      'written_utc': datetime.datetime.now(datetime.timezone.utc).isoformat()}) + '\n')
+            self.spike_next += 1
+
+    def _rate(self):
+        """The rate of the next run, its nominal value, and whether it differs from the setup.
+
+        The nominal value is None when no operator has set the rate in this session.
+
+        The operator file holds nominal rates only; the private part of the rate
+        (the difference between the private rate and the nominal rate of the setup)
+        is kept, so a changed rate stays as hidden as the rate of the setup.
+        """
+        rate = self.private['rate_hz']
+        if self.rate_file is None:
+            return rate, None, False
+        try:
+            data = json.loads(self.rate_file.read_text())
+            nominal, setup = float(data['rate_hz']), float(data['setup_rate_hz'])
+        except (OSError, ValueError, KeyError, TypeError):
+            return rate, None, False
+        if not 1 <= nominal <= 1000:
+            return rate, None, False
+        return rate - setup + nominal, data['rate_hz'], nominal != setup
 
     def _active_id(self, index):
         return self.active_ids[index - self.active_base]
@@ -327,6 +387,7 @@ class Session:
         end_ps = min(elapsed_ps, limit_ps, slowest_ps + lead_ps)
         end_ps = max(self.clock_ps, end_ps)
         self.beam.advance(end_ps)
+        self._log_spikes(end_ps)
         frames = self.transport.advance_to(end_ps)
         for detector, rows in frames.items():
             self.frames[detector].update((frame.trigger_id, frame) for frame in rows)
@@ -671,7 +732,8 @@ def main():
     beam = Beam(args.beam_status_file or str(path) + '.beam.json',
                 args.beam_log_file or str(path) + '.beam.log',
                 initial=args.beam_on, schedule=private.get('beam_schedule'))
-    server.session = Session(settings, private, beam, args.truth_dir, str(path) + '.session.log')
+    server.session = Session(settings, private, beam, args.truth_dir, str(path) + '.session.log',
+                             rate_file=path.parent / 'beam-next.json')
     if args.truth_dir:
         Path(args.truth_dir).mkdir(parents=True, exist_ok=True)
         (Path(args.truth_dir) / 'session.pid').write_text(str(os.getpid()))

@@ -56,6 +56,8 @@ if (root/'setup.json').is_file():
     beam=json.loads((root/'setup.json').read_text())['beam']
     nominal={'position_mm':[beam['position_mm'][0],beam['position_mm'][1],float(beam['position_mm'][2])],
              'spread_mm2':beam['spread_mm2'],'rate_hz':beam['rate_hz'],'profile_values':beam.get('profile_values')}
+    if beam.get('spike_factor',1)>1:
+        nominal['rate_profile']={k:beam['spike_'+k] for k in ('factor','length_s','period_s','first_s')}
 x,y,z=nominal['position_mm'];vx,vy=nominal['spread_mm2']
 private={'seed':10_000_000+secrets.randbelow(2**31-10_000_000),'device_seed':10_000_000+secrets.randbelow(2**31-10_000_000),
  'beam':{'position_mm':[x+secrets.randbelow(1000000)/10000000, y-secrets.randbelow(1000000)/10000000,z],
@@ -64,6 +66,7 @@ private={'seed':10_000_000+secrets.randbelow(2**31-10_000_000),'device_seed':10_
                                                   vy+secrets.randbelow(10000)/1000000000,
                                                   nominal.get('profile_values'))},
  'rate_hz':nominal['rate_hz']+secrets.randbelow(2000000)/100000}
+if 'rate_profile' in nominal:private['rate_profile']=nominal['rate_profile']
 env=dict(os.environ,SESSION_SOURCE_CONFIG_JSON=json.dumps(private),
          MSENSOR_SOURCE_CONFIG_JSON=json.dumps({'seed':10_000_000+secrets.randbelow(2**31-10_000_000)}),
          SESSION_SOURCE_SOCKET=sock,VIRTUAL_ALPIDE_SOURCE_SOCKET=sock,

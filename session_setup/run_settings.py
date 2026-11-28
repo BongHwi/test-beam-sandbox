@@ -16,6 +16,34 @@ from session_setup.command_history import append
 ITEMS = {'trigger': ('trg', 'veto', 'count'), 'run': ('events',), 'alpide': ('ithr', 'strobe_length'),
          'msensor': ('threshold_dac', 'readout', 'window_length_ns', 'strobe_delay_ns', 'strobe_length_ns')}
 LAYOUT_ERROR = 'settings of a session started with --layout are changed in its files'
+# The beam rate is not a RunControl setting: the session source reads this file
+# when the next run starts. It holds the nominal rate of the setup file and the
+# nominal rate for the next run; the private part of the rate stays in the source.
+BEAM_FILE = 'beam-next.json'
+
+
+def run_beam_rate(root, initial, number):
+    """The nominal beam rate of EUDAQ run number, as the session source recorded it."""
+    rate = initial['beam']['rate_hz']
+    try:
+        lines = (Path(root) / 'beam-runs.jsonl').read_text().splitlines()
+    except OSError:
+        return rate
+    for line in lines:
+        try:
+            row = json.loads(line)
+            if number in row['eudaq_runs']: rate = row['nominal_rate_hz']
+        except (ValueError, KeyError, TypeError):
+            continue
+    return rate
+
+
+def beam_rate(root, initial):
+    try:
+        data = json.loads((Path(root) / BEAM_FILE).read_text())
+        return data['rate_hz']
+    except (OSError, ValueError, KeyError, TypeError):
+        return initial['beam']['rate_hz']
 
 
 @contextmanager
@@ -95,13 +123,16 @@ def settings(root):
     root=Path(root); original=setup(root)
     with locked(root/'a.conf.lock'):
         nxt=visible(read_conf(original,root/'a.conf'))
+        nxt['beam']={'rate_hz':beam_rate(root,original)}
         try:
             state=json.loads((root/'status.json').read_text())
             number=state['run']['number']
         except (OSError,ValueError,KeyError,TypeError): number=None
         found=next((p for p in root.glob('run*.conf') if p.stem[3:].isdigit() and int(p.stem[3:])==number),None) if number is not None else None
         current=visible(read_conf(original,found)) if found else None
-        if current is not None:current.update(run_number=number,file=found.name)
+        if current is not None:
+            current.update(run_number=number,file=found.name)
+            current['beam']={'rate_hz':run_beam_rate(root,original,number)}
         return {'format':1,'next':nxt,'current':current}
 
 
@@ -112,6 +143,8 @@ def render_settings(doc):
         out.append(f"  {d['section']} ({d['producer']}): {values}")
     if 'trigger' in doc['next']:
         out.append('  trigger: '+', '.join(f'{k} {v}' for k,v in doc['next']['trigger'].items()))
+    if 'beam' in doc['next']:
+        out.append(f"  beam rate_hz {setupfile._text(doc['next']['beam']['rate_hz'])} (session source, not in a.conf)")
     cur=doc['current']
     if cur is None:out.append('Current run: none yet')
     else:
@@ -123,6 +156,8 @@ def render_settings(doc):
         if 'trigger' in cur and 'trigger' in nxt:
             for key,val in cur['trigger'].items():
                 if val != nxt['trigger'][key]: differences.append(f"trigger {key} {val} (next run: {nxt['trigger'][key]})")
+        if 'beam' in cur and 'beam' in nxt and cur['beam']['rate_hz'] != nxt['beam']['rate_hz']:
+            differences.append(f"beam rate_hz {setupfile._text(cur['beam']['rate_hz'])} (next run: {setupfile._text(nxt['beam']['rate_hz'])})")
         if old['run']['events'] != nxt['run']['events']:
             differences.append(f"run events {old['run']['events']} (next run: {nxt['run']['events']})")
         prefix=f"Current run {cur['run_number']} ({cur['file']})"
@@ -130,8 +165,45 @@ def render_settings(doc):
     return '\n'.join(out)
 
 
+def set_beam(root, initial, item, raw, ident):
+    if item != 'rate_hz':
+        raise ValueError(f'{item} cannot be changed in a running session: change it in the setup file and start a new session')
+    if (root/'daq-mode').is_file() and (root/'daq-mode').read_text().strip() == 'nestdaq':
+        raise ValueError('the beam rate is changed only in the EUDAQ mode')
+    with locked(root/'a.conf.lock'):
+        current=read_conf(initial,root/'a.conf')
+        previous=beam_rate(root,initial)
+        current['beam']=dict(current['beam'],rate_hz=previous)
+        sections=setupfile.written_sections(current)
+        if setupfile.STRUCTURE.search(raw):
+            raise RuntimeError(f'[beam] rate_hz = {raw.strip()}: not accepted; expected {setupfile.BEAM["rate_hz"].accepted()}')
+        dict(sections)['beam']['rate_hz']=raw
+        try:
+            validated=setupfile.load_text(setupfile.sections_text(sections),'setup.ini')
+        except setupfile.SetupError as exc:
+            raise RuntimeError('\n'.join(exc.errors)) from exc
+        value=validated['beam']['rate_hz']
+        if value == previous:
+            return f'Next run: beam rate_hz {raw} (unchanged)'
+        fd,tmp=tempfile.mkstemp(prefix='.beam-next-',dir=root)
+        try:
+            with os.fdopen(fd,'w') as out:
+                json.dump({'format':1,'rate_hz':value,'setup_rate_hz':initial['beam']['rate_hz']},out); out.write('\n')
+            os.replace(tmp,root/BEAM_FILE)
+        finally:
+            if os.path.exists(tmp):os.unlink(tmp)
+        append(root,'set',ident,section='beam',item=item,value=setupfile._text(value),previous=setupfile._text(previous))
+    try: state=json.loads((root/'status.json').read_text()).get('rc_state')
+    except (OSError,ValueError): state=None
+    advice=('RunControl has terminated the sequence; no further run will use it.' if state=='TERMINATED' else
+            'Applies when the session source starts the next run: when this run reaches its events, or after stop or repeat.')
+    return f'Next run: beam rate_hz {setupfile._text(value)} (was {setupfile._text(previous)})\n{advice}'
+
+
 def set_value(root, section, item, raw, ident):
     root=Path(root);initial=setup(root)
+    if section == 'beam':
+        return set_beam(root, initial, item, raw, ident)
     kind=section.split()[0] if section else ''
     if kind not in ITEMS or item not in ITEMS[kind] or (kind=='run' and section!='run'):
         raise ValueError(f'{item} cannot be changed in a running session: change it in the setup file and start a new session')
