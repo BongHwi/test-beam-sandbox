@@ -26,7 +26,7 @@
 | セッション | `scripts/build_session.sh` | イメージをビルドします |
 | セッション | `scripts/start_session.sh` | セットアップファイルでセッションを開始します |
 | セッション | `scripts/attach_session.sh` | 動いているセッションの RunControl 画面（EUDAQ モード）または msensor 実行器（nestDAQ モード）を再表示します |
-| ビームと run | `scripts/session_control.sh` | ビームをオンとオフにして状態を表示します; EUDAQ モードでは run を止め、繰り返し、終え、次の run の設定を変更し、応答しなくなった producer を終了します; nestDAQ モードでは run を開始し、止め、DQM の数値を表示します |
+| ビームと run | `scripts/session_control.sh` | ビームをオンとオフにして状態を表示します; EUDAQ モードでは run を止め、繰り返し、終え、次の run の設定とビーム rate を変更し、応答しなくなった producer を終了し、練習用に run 内で msensor を停滞させたり遅くしたり、次の configure を失敗させたりします; nestDAQ モードでは run を開始し、止め、DQM の数値を表示します |
 | 解析 | `scripts/align_session.sh` | 解析のジオメトリをデータに合わせます（EUDAQ モード） |
 | 解析 | `scripts/analyze_session.sh` | 現在の run か閉じた run の QA をします（EUDAQ モード） |
 | データ | `python3 -m nestdaq_mode.extract` | nestDAQ モードで保存したファイルから各 msensor と trigger ボードの msraw stream を抽出します |

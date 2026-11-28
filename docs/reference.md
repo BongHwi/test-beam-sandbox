@@ -26,7 +26,7 @@ Processes, scripts and the architecture of the sandbox.
 | Session | `scripts/build_session.sh` | build the images |
 | Session | `scripts/start_session.sh` | start a session from a setup file |
 | Session | `scripts/attach_session.sh` | show the RunControl screen (EUDAQ mode) or the msensor runners (nestDAQ mode) of a running session again |
-| Beam and run | `scripts/session_control.sh` | turn the beam on and off and show the status; in the EUDAQ mode stop, repeat or terminate runs, change settings for the next run and end a stalled producer; in the nestDAQ mode start and stop runs and print the DQM numbers |
+| Beam and run | `scripts/session_control.sh` | turn the beam on and off and show the status; in the EUDAQ mode stop, repeat or terminate runs, change settings and the beam rate for the next run, end a stalled producer, and for practice stall or throttle an msensor within a run or make its next configure fail; in the nestDAQ mode start and stop runs and print the DQM numbers |
 | Analysis | `scripts/align_session.sh` | align the analysis geometry with the data (EUDAQ mode) |
 | Analysis | `scripts/analyze_session.sh` | QA of the current run or of a closed run (EUDAQ mode) |
 | Data | `python3 -m nestdaq_mode.extract` | extract the msraw streams of each msensor and the trigger board from a file stored in the nestDAQ mode |
