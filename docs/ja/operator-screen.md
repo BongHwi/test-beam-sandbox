@@ -100,37 +100,47 @@ scripts/session_control.sh public-session end-producer ALPIDE_plane_2
 
 ## run 内の時間制の停滞
 
-session source に 10 秒応答しない producer はその run から除外され、戻れません（[session source とデバイス喪失](session-core.md)）。したがって同じ run で続く停滞は、producer が応答し続ける場合だけ可能です。一時的な停滞の練習用に、`stall` は msensor を 1 台、接続と `RUNNING` 状態、ビームをそのままに、指定した時間だけ event を作らせません。
+session source に 10 秒応答しない producer はその run から除外され、戻れません（[session source とデバイス喪失](session-core.md)）。したがって同じ run で続く停滞は、producer が応答し続ける場合だけ可能です。一時的な停滞の練習用に、`stall` は 1 台以上の msensor や ALPIDE プレーンが、接続と `RUNNING` 状態、ビームをそのままに、指定した時間だけ event を作らないようにします。
 
 ```sh
 # MSENSOR_0 は現在の run で 90 秒間 event を作らず、同じ run で続けます。
 scripts/session_control.sh public-session stall MSENSOR_0 90 --id practice-stall
 
+# ALPIDE_plane_1 と ALPIDE_plane_4 は 30 秒間 event を作りません。
+scripts/session_control.sh public-session stall ALPIDE_plane_1 ALPIDE_plane_4 30
+
 # 停滞を早く終えます。
 scripts/session_control.sh public-session stall MSENSOR_0 cancel
 ```
 
-`SECONDS` は 0 より大きく 120 以下の数です。対象は実行中の run で接続され `RUNNING` の msensor（`MSENSOR_N`）で、ALPIDE プレーンとトリガーボードは対象外です。停滞中はその producer の data event 数と `run.events` は増えず、他の producer は数え続け、producer の状態項目 `stalled` は `1` です。停滞中の event は捨てず、順に保持して停滞後に送るため、その後は数が急に増え、run の raw ファイルは 1 つの run として閉じます。stop 要求、run の終了、`cancel` が停滞を終え、停滞は次の run に持ち越されません。120 秒の制限は、source が最も遅い参加者より先行できる上限（200 秒）に収めるためです。collector は遅い読み出しと同様に停滞した producer を待ちます。上限に近い停滞は公開イメージで最初から最後まで実行していません。
+`SECONDS` は 0 より大きく 120 以下の数です。指定した producer はそれぞれ、実行中の run で接続されており `RUNNING` 状態の msensor（`MSENSOR_N`）か ALPIDE プレーンでなければならず、trigger ボードは対象外です。指定した producer ごとに別々の停滞がかかり、異なる producer の停滞と throttle は互いに独立に進みます。停滞中はその producer の data event 数は増えず、各 producer の event 数の最小値である `run.events` も止まります。他の producer は普段の rate で数え続けます。停滞した producer の背後のデバイス（msensor デバイスまたは仮想 ALPIDE ボード）は session source を読み続けて event を保持するため、source と他のデバイスは待たされません。保持した event は捨てず、停滞の後に順に送るため、その後は数が急に増え、run の raw ファイルは 1 つの run として閉じます。停滞は stop 要求、run の終了、または `cancel` で終了し、次の run に持ち越されません。120 秒の制限は保持する event の量を抑えます。
 
-コマンドは停滞が始まれば `0`、始まらなければ（実行中でない、すでに停滞中、5 秒以内に応答なし）`1`、不正な引数に `2` を返します。操作は `command-history.jsonl` に種類 `stall`、producer、run、秒、id（`--id` がなければ `operator-stall`）、producer の開始時刻 `started_monotonic_ns` とともに 1 行で残ります。終了はそこではなく `/tmp/session-run/stall/PRODUCER.state.json`（`state` が `ended`、`reason` が `elapsed`、`cancelled` または `run_ended`）にあります。
+collector は遅い読み出しと同様に停滞した producer を待つため、他の producer のキューが停滞中の event の分だけ伸びます。collector のキューの長さが 10 秒以上異なると、RunControl 画面の collector の行にキューの長さとともに `Warning! Out of sync!` が表示され、同じ文は `status.json` の collector の `connections[].message` にも出ます。msensor は EUDAQ 状態タグ `stalled` も `1` にしますが、このタグは `status.json` と RunControl 画面には表示されません。上限に近い停滞と ALPIDE プレーンの停滞は公開イメージで最初から最後まで実行していません。
+
+コマンドは指定したすべての producer で停滞が始まれば `0`、一つでも始まらなければ（実行中でない、すでに停滞中、5 秒以内に応答なし）`1`、同じ producer を 2 回指定した場合を含め、不正な引数では `2` を返します。始まった停滞ごとに、`command-history.jsonl` に種類 `stall`、producer、run、秒数、id（`--id` がなければ `operator-stall`）、producer の開始時刻 `started_monotonic_ns` を含む 1 行が加わります。終了はそこではなく `/tmp/session-run/stall/PRODUCER.state.json` に記録されます（`state` は `ended`、`reason` は `elapsed`、`cancelled`、または `run_ended`）。仮想 ALPIDE ボードは EUDAQ の run 番号を知らないため、ALPIDE プレーンの状態には `run` がなく、ボードは run が始まるたびに要求と状態を消します。
 
 ## run 内で遅くなったデバイス
 
-`throttle` は、接続と `RUNNING` 状態、ビームをそのままに、msensor 1 台が指定した時間だけ event の一部しか送らないようにします。ある読み出しシステムのブリッジソフトウェアが rate を制限した場合と同じです。停滞と違い、デバイスは送り続け、遅くなるだけです:
+`throttle` は、接続と `RUNNING` 状態、ビームをそのままに、1 台以上の msensor や ALPIDE プレーンが指定した時間だけ event の一部しか送らないようにします。ある読み出しシステムのブリッジソフトウェアが rate を制限した場合と同じです。停滞と違い、デバイスは送り続け、遅くなるだけです:
 
 ```sh
 # MSENSOR_0 は現在の run で 150 秒間、event の約 3 分の 1 だけを送ります。
 scripts/session_control.sh public-session throttle MSENSOR_0 --factor 0.33 150 --id practice-throttle
 
+# ALPIDE_plane_2 と MSENSOR_0 は 60 秒間、event の約半分だけを送ります。
+scripts/session_control.sh public-session throttle ALPIDE_plane_2 MSENSOR_0 --factor 0.5 60
+
 # throttle を早く終えます。
 scripts/session_control.sh public-session throttle MSENSOR_0 cancel
 ```
 
-`FACTOR` は 0 より大きく 1 より小さい数です。producer は run 時間を壁時計の `FACTOR` 倍の速さでしか処理しないため、その data event 数は普段の約 `FACTOR` 倍の rate で増え、他の producer は普段の rate のままです。`run.events` は各 producer のイベント数の最小値なので遅いデバイスに従い、producer の状態フィールド `throttled` は `1` です。処理していない event は捨てずに順に保持し、throttle の後に送るため、そのとき数が速く増え、run は設定したイベント数で一つの run として閉じます。event を捨てないのは、公開 collector が trigger 番号を比べずに各 producer の次の event を一つずつ集めて event を作るためです。event が一つ欠けると、そのデバイスの以後の event がすべてずれます。collector のキューの長さが 10 秒以上異なると、RunControl 画面の collector の行にキューの長さとともに `Warning! Out of sync!` が表示されます。テストビームで一つのシステムが遅れたときと同じです。
+`FACTOR` は 0 より大きく 1 より小さい数です。producer は run 時間を壁時計の `FACTOR` 倍の速さでしか送らないため、その data event 数は普段の約 `FACTOR` 倍の rate で増え、他の producer は普段の rate のままです。停滞と同じくデバイスは session source を読み続け、送っていない分を保持するため、指定した producer だけが遅くなります。1 つのコマンドで指定した producer は同じ `FACTOR` を使い、factor を変えるには producer ごとにコマンドを送ります。`run.events` は各 producer のイベント数の最小値なので最も遅いデバイスに従います。保持した event は捨てずに throttle の後に順に送るため、そのとき数が速く増え、run は設定したイベント数で一つの run として閉じます。event を捨てないのは、公開 collector が trigger 番号を比べずに各 producer の次の event を一つずつ集めて event を作るためです。event が一つ欠けると、そのデバイスの以後の event がすべてずれます。
 
-溜まる量 `SECONDS x (1 - FACTOR)` は停滞の上限と同じ 120 秒までで、source が最も遅い参加者より先に進む上限（200 秒）内に収めます。`SECONDS` は 3600 以下です。`FACTOR` が 0.33 なら 179 秒までです。対象は実行中の run で接続されており `RUNNING` 状態の msensor（`MSENSOR_N`）でなければならず、ALPIDE 平面と trigger ボードには対応していません。throttle は stop 要求、run の終わり、または `cancel` で終了し、次の run には持ち越されません。throttle 中の停滞が優先し、throttle は停滞の後、そのときのデバイスの位置から続きます。`cancel` を含む throttle の要求には停滞中も応答します。上限に近い throttle は公開イメージで最初から最後まで実行していません。
+throttle 中は collector の中の他の producer のキューが伸びます。collector のキューの長さが 10 秒以上異なると、RunControl 画面の collector の行にキューの長さとともに `Warning! Out of sync!` が表示されます。テストビームで一つのシステムが遅れたときと同じです。同じ文は `status.json` の collector の `connections[].message` にも出ます。msensor は EUDAQ 状態タグ `throttled` も `1` にしますが、このタグは `status.json` と RunControl 画面には表示されません。
 
-コマンドは throttle が始まれば `0`、始まらなければ（実行中でない、すでに throttle 中、5 秒以内に応答なし）`1`、不正な引数に `2` を返します。操作は `command-history.jsonl` に種類 `throttle`、producer、run、秒数、factor、id（`--id` がなければ `operator-throttle`）、`started_monotonic_ns` とともに 1 行で残ります。終了状態は `/tmp/session-run/throttle/PRODUCER.state.json` に残ります（`state` `ended`、`reason` `elapsed`、`cancelled` または `run_ended`）。
+溜まる量 `SECONDS x (1 - FACTOR)` は停滞の上限と同じ 120 秒までです。`SECONDS` は 3600 以下です。`FACTOR` が 0.33 なら 179 秒までです。指定した producer はそれぞれ、実行中の run で接続されており `RUNNING` 状態の msensor（`MSENSOR_N`）か ALPIDE プレーンでなければならず、trigger ボードには対応していません。throttle は stop 要求、run の終了、または `cancel` で終了し、次の run には持ち越されません。同じ producer では throttle 中でも停滞が優先し、throttle は停滞の後、その時点でその producer が送った位置から続きます。`cancel` を含む throttle の要求には停滞中も応答します。上限に近い throttle と ALPIDE プレーンの throttle は公開イメージで最初から最後まで実行していません。
+
+コマンドは指定したすべての producer で throttle が始まれば `0`、一つでも始まらなければ（実行中でない、すでに throttle 中、5 秒以内に応答なし）`1`、同じ producer を 2 回指定した場合を含め、不正な引数では `2` を返します。始まった throttle ごとに、`command-history.jsonl` に種類 `throttle`、producer、run、秒数、factor、id（`--id` がなければ `operator-throttle`）、`started_monotonic_ns` を含む 1 行が加わります。終了は `/tmp/session-run/throttle/PRODUCER.state.json` に記録されます（`state` は `ended`、`reason` は `elapsed`、`cancelled`、または `run_ended`。停滞と同じく ALPIDE プレーンでは `run` がありません）。
 
 ## QA の結果ファイル
 
