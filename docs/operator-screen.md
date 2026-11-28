@@ -57,6 +57,32 @@ scripts/session_control.sh public-session set beam rate_hz 300
 
 The beam rate is not a RunControl setting. The session source reads it when the next run starts and keeps the hidden part it adds to the rate of the setup (up to 20 Hz). It is not in `run<number>.conf`; `settings` shows it as `beam rate_hz`, and the session source writes a line of kind `beam_rate` with the nominal rate and the run of the source to `source.sock.session.log` when a run starts with a changed rate. The other `[beam]` items stay as the session started. This command is for the EUDAQ mode.
 
+## A start that fails
+
+RunControl configures every producer before every run, so a device that fails at configure stops the next run from starting even when the previous run was fine, as when a readout link drops during configure. For practice, `fault` arms such a failure for the next configure of one msensor; the current run is not changed:
+
+```sh
+# The next configure of MSENSOR_0 fails with a message.
+scripts/session_control.sh public-session fault MSENSOR_0 error --message "USB transfer error" --id practice-fault
+
+# The next configure of MSENSOR_0 never answers.
+scripts/session_control.sh public-session fault MSENSOR_0 hang
+
+# Disarm before the next configure, or show what is armed and what was used.
+scripts/session_control.sh public-session fault MSENSOR_0 cancel
+scripts/session_control.sh public-session fault list
+```
+
+The fault applies when RunControl configures the next run: when the current run reaches its events, or after `stop` (`S`) or `repeat` (`R`). Without `--message` the message is `USB transfer error during configure`. One fault is armed per producer; arming again replaces it, and the next configure consumes it. ALPIDE planes and the trigger board are not supported.
+
+After an `error`, the producer line shows `ERROR` with the message `Configuration Error`, which the public producer base sets for every configure failure; the given message is a line of the `log` window and of `EUDAQLog*.log`, followed by `MSENSOR_0 in ERROR state` from RunControl. RunControl shows `ERROR`, and `rc_state` in the status file is `ERROR`. The other producers are configured, but no run starts and no raw file is opened.
+
+After a `hang`, the producer stops answering RunControl: its line keeps the state of the previous run and its counts stop. The other producers are configured, and RunControl waits for the producer without a time limit; `rc_state` stays `STOPPED`.
+
+The public RunControl does not try a configure again. After an `error` its run sequence has ended: no further run starts, and `stop`, `repeat` and `terminate` are rejected with `no applicable run`. After a `hang` RunControl keeps waiting: `end-producer` ends the producer but not the wait, and `stop`, `repeat` and `terminate` are rejected because the last run has stopped. In both cases keep the output with `docker cp` and start a new session, as at a test beam when a device must be restarted. This behaviour follows from the public RunControl and producer source; the `error` state was observed in a test of a producer that fails at configure, and the recovery steps have not been run end to end in the public images.
+
+The command exits with 0 when the fault was armed or cancelled, 1 when it was not (RunControl `TERMINATED` or `ERROR`, nothing to cancel) and 2 for invalid arguments. Arming is a line of `command-history.jsonl` with kind `fault`, the producer, the mode, the message of an `error` and the id (`operator-fault` without `--id`); `cancel` adds a line of kind `fault_cancel`. The configure that consumed a fault writes `/tmp/session-run/fault/PRODUCER.state.json` with `state` `consumed` and the time. The status file has no field that marks a fault as practice.
+
 ## A producer stops responding
 
 When a producer stops responding while it stays connected, its event count on the RunControl screen stops while the other counts continue, and its state can stay `RUNNING`. The data collector waits for it.

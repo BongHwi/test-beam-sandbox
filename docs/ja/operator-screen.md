@@ -57,6 +57,32 @@ scripts/session_control.sh public-session set beam rate_hz 300
 
 ビーム rate は RunControl の設定ではありません。セッションソースが次の run を始めるときに読み込み、セットアップの rate に加える非公開の部分（最大 20 Hz）はそのまま保ちます。`run<number>.conf` には含まれず、`settings` は `beam rate_hz` として表示し、変更した rate で run が始まるとセッションソースが公称 rate とソースの run 番号を含む種類 `beam_rate` の行を `source.sock.session.log` に書きます。他の `[beam]` の項目はセッション開始時のままです。このコマンドは EUDAQ モード用です。
 
+## 開始に失敗する run
+
+RunControl は run ごとに開始前にすべての producer を設定するため、configure で失敗するデバイスは、前の run が正常でも次の run の開始を妨げます。configure 中に読み出しリンクが切れた場合と同じです。練習用に、`fault` は msensor 1 台の次の configure にこの失敗を仕掛けます。現在の run は変わりません:
+
+```sh
+# MSENSOR_0 の次の configure がメッセージとともに失敗します。
+scripts/session_control.sh public-session fault MSENSOR_0 error --message "USB transfer error" --id practice-fault
+
+# MSENSOR_0 の次の configure が応答しません。
+scripts/session_control.sh public-session fault MSENSOR_0 hang
+
+# 次の configure の前に解除するか、仕掛けたものと使われたものを表示します。
+scripts/session_control.sh public-session fault MSENSOR_0 cancel
+scripts/session_control.sh public-session fault list
+```
+
+fault は、現在の run が設定されたイベント数に達したときか、`stop` (`S`) または `repeat` (`R`) の後に RunControl が次の run を設定するときに適用されます。`--message` がなければメッセージは `USB transfer error during configure` です。producer ごとに fault は一つだけで、もう一度仕掛けると置き換わり、次の configure がそれを使います。ALPIDE 平面と trigger ボードには対応しません。
+
+`error` の後、producer の行は `ERROR` とメッセージ `Configuration Error` を示します。このメッセージは公開 producer の基盤がすべての configure の失敗に設定します。指定したメッセージは `log` ウィンドウと `EUDAQLog*.log` に一行で出て、続いて RunControl の `MSENSOR_0 in ERROR state` が出ます。RunControl は `ERROR` を示し、状態ファイルの `rc_state` は `ERROR` です。他の producer は設定されますが、run は始まらず、raw ファイルも開かれません。
+
+`hang` の後、producer は RunControl に応答しません。その行は前の run の状態のままで、数は止まります。他の producer は設定され、RunControl は時間制限なしにその producer を待ちます。`rc_state` は `STOPPED` のままです。
+
+公開 RunControl は configure をやり直しません。`error` の後は run の順序が終わり、次の run は始まらず、`stop`、`repeat`、`terminate` は `no applicable run` で拒否されます。`hang` の後は RunControl が待ち続けます。`end-producer` は producer を終了しますが待ちは終わらず、最後の run が停止した状態のため `stop`、`repeat`、`terminate` は拒否されます。どちらの場合も `docker cp` で出力を保存し、新しいセッションを開始します。テストビームでデバイスを再起動する必要があるときと同じです。この動作は公開 RunControl と producer のソースによるものです。`error` 状態は configure で失敗する producer の試験で確認しましたが、復旧の手順は公開イメージで最初から最後まで実行していません。
+
+コマンドは fault を仕掛けるか解除すれば `0`、できなければ（RunControl が `TERMINATED` または `ERROR`、解除するものがない）`1`、不正な引数に `2` を返します。仕掛ける操作は `command-history.jsonl` に種類 `fault`、producer、モード、`error` のメッセージ、id（`--id` がなければ `operator-fault`）とともに一行で残り、`cancel` は種類 `fault_cancel` の行を加えます。fault を使った configure は `/tmp/session-run/fault/PRODUCER.state.json` に `state` `consumed` と時刻を書きます。状態ファイルには fault が練習であることを示すフィールドはありません。
+
 ## producer が応答を止めたとき
 
 producer が接続されたまま応答を止めると、RunControl 画面ではそのイベント数が止まり、他の数は増え続け、状態は `RUNNING` のままになることがあります。data collector はその producer を待ちます。

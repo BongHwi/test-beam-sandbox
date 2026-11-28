@@ -16,9 +16,10 @@ import sys
 
 root=Path('/tmp/session-run')
 parser=argparse.ArgumentParser(description=__doc__)
-parser.add_argument('action',choices=('status','on','off','beam-status','stop','repeat','terminate','set','settings','end-producer','stall','throttle'))
+parser.add_argument('action',choices=('status','on','off','beam-status','stop','repeat','terminate','set','settings','end-producer','stall','throttle','fault'))
 parser.add_argument('rest',nargs='*')
 parser.add_argument('--json',action='store_true',help='emit the existing machine-readable beam response')
+parser.add_argument('--message',help='message of an error fault (at most 200 characters)')
 parser.add_argument('--factor',type=float,help='rate factor of a throttle, above 0 and below 1')
 parser.add_argument('--id',help='id of an on, off, stop, repeat or terminate request (letters, digits, ., -, _; at most 64)')
 args=parser.parse_intermixed_args();action=args.action
@@ -26,8 +27,10 @@ if (root/'daq-mode').is_file() and (root/'daq-mode').read_text().strip() == 'nes
     print('error: this command is for the EUDAQ mode; in the nestDAQ mode use: scripts/session_control.sh NAME nestdaq start|stop|status [--json]',file=sys.stderr);raise SystemExit(2)
 # Run requests of the RunControl control socket, with the id each one carries by default.
 RUN_INTENTS={'stop':('stop_next','operator-stop'),'repeat':('repeat','operator-repeat'),'terminate':('terminate','operator-terminate')}
-if args.id is not None and action not in (*RUN_INTENTS, 'on', 'off', 'set', 'end-producer', 'stall', 'throttle'):
-    print('--id applies only to on, off, stop, repeat, terminate, set, end-producer, stall and throttle',file=sys.stderr);raise SystemExit(2)
+if args.id is not None and action not in (*RUN_INTENTS, 'on', 'off', 'set', 'end-producer', 'stall', 'throttle', 'fault'):
+    print('--id applies only to on, off, stop, repeat, terminate, set, end-producer, stall, throttle and fault',file=sys.stderr);raise SystemExit(2)
+if args.message is not None and action != 'fault':
+    print('--message applies only to fault',file=sys.stderr);raise SystemExit(2)
 if args.factor is not None and action != 'throttle':
     print('--factor applies only to throttle',file=sys.stderr);raise SystemExit(2)
 if args.id is not None and not re.fullmatch(r'[A-Za-z0-9._-]{1,64}',args.id):
@@ -165,6 +168,46 @@ if action=='throttle':
         print(f'Throttle of {producer} not started: {answer.get("reason","rejected")}',file=sys.stderr);raise SystemExit(1)
     append(root,'throttle',ident,producer=producer,run=run,seconds=seconds,factor=factor,started_monotonic_ns=answer.get('started_monotonic_ns'))
     print(f'{producer} throttled to {factor:g} of its rate for {length} s in run {run}; it stays RUNNING and sends the rest after the throttle.')
+    raise SystemExit(0)
+if action=='fault':
+    from msensor import fault as fault_mod
+    from session_setup.command_history import append
+    usage='usage: fault PRODUCER error [--message TEXT] | fault PRODUCER hang | fault PRODUCER cancel | fault list'
+    if args.json: parser.error(usage)
+    if args.rest==['list']:
+        if args.id is not None or args.message is not None: parser.error(usage)
+        rows=fault_mod.listing(root)
+        armed=[r for r in rows if 'state' not in r];used=[r for r in rows if r.get('state')=='consumed']
+        print('Armed for the next configure:'+('' if armed else ' none'))
+        for r in armed:print(f"  {r['producer']} {r['mode']}"+(f" \"{r['message']}\"" if r.get('message') else '')+f" (id {r['id']}, armed {r['armed_utc']})")
+        print('Last consumed:'+('' if used else ' none'))
+        for r in used:print(f"  {r['producer']} {r['mode']} (id {r['id']}, at configure {r['consumed_utc']})")
+        raise SystemExit(0)
+    if len(args.rest)!=2 or args.rest[1] not in ('error','hang','cancel'): parser.error(usage)
+    producer,mode=args.rest
+    if args.message is not None and (mode!='error' or not args.message.strip() or len(args.message)>200 or re.search(r'[\r\n]',args.message)):
+        print('request not sent: --message applies to error and is 1 to 200 characters on one line',file=sys.stderr);raise SystemExit(2)
+    cfg=configparser.ConfigParser(interpolation=None);cfg.read(root/'init.ini')
+    names=[x.strip() for key in ('dataproducers','moreproducers') for x in cfg.get('RunControl',key,fallback='').split(',') if x.strip()]
+    msensors=[n for n in names if n.startswith('MSENSOR_')]
+    if producer not in msensors:
+        print(f"unknown or unsupported producer: {producer}; msensor producers of this session: "+(', '.join(msensors) or 'none'),file=sys.stderr);raise SystemExit(2)
+    if mode=='cancel':
+        if args.id is not None: parser.error(usage)
+        record=fault_mod.cancel(root,producer)
+        if record is None:print(f'Nothing to cancel: no fault is armed for {producer}');raise SystemExit(1)
+        append(root,'fault_cancel',record['id'],producer=producer,mode=record['mode'])
+        print(f"Fault {record['mode']} of {producer} cancelled (id {record['id']})");raise SystemExit(0)
+    try:state=json.loads((root/'status.json').read_text()).get('rc_state')
+    except (OSError,ValueError):state=None
+    if state in ('TERMINATED','ERROR'):
+        print(f'request not sent: RunControl is {state}; no further configure will happen',file=sys.stderr);raise SystemExit(1)
+    ident=args.id or 'operator-fault'
+    record=fault_mod.arm(root,producer,mode,ident,args.message)
+    append(root,'fault',ident,producer=producer,mode=mode,**({'message':record['message']} if mode=='error' else {}))
+    effect=('fails with the message: '+record['message']) if mode=='error' else 'does not answer'
+    print(f'Armed: the next configure of {producer} {effect}. The current run is not changed; the fault applies when RunControl configures the next run.')
+    print('With the public RunControl a failed or unanswered configure ends the run sequence of the session; see "A start that fails" in docs/operator-screen.md.')
     raise SystemExit(0)
 if action=='status':
     print((root/'status.json').read_text());raise SystemExit(0)

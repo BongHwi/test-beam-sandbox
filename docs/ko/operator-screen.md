@@ -57,6 +57,32 @@ scripts/session_control.sh public-session set beam rate_hz 300
 
 빔 rate는 RunControl 설정이 아닙니다. 세션 source가 다음 run을 시작할 때 읽고, 셋업의 rate에 더하는 숨은 부분(최대 20 Hz)은 그대로 둡니다. `run<number>.conf`에는 들어가지 않으며, `settings`는 `beam rate_hz`로 보여 주고, 바뀐 rate로 run이 시작되면 세션 source가 명목 rate와 source의 run 번호를 담은 `beam_rate` 종류의 줄을 `source.sock.session.log`에 씁니다. 다른 `[beam]` 항목은 세션을 시작한 그대로입니다. 이 명령은 EUDAQ 모드용입니다.
 
+## 시작에 실패하는 run
+
+RunControl은 run마다 시작하기 전에 모든 producer를 설정하므로, configure에서 실패하는 장치는 이전 run이 정상이었어도 다음 run의 시작을 막습니다. configure 중 readout 링크가 끊기는 경우와 같습니다. 연습용으로 `fault`는 msensor 하나의 다음 configure에 이런 실패를 걸어 둡니다. 현재 run은 바뀌지 않습니다:
+
+```sh
+# MSENSOR_0의 다음 configure가 메시지와 함께 실패합니다.
+scripts/session_control.sh public-session fault MSENSOR_0 error --message "USB transfer error" --id practice-fault
+
+# MSENSOR_0의 다음 configure가 응답하지 않습니다.
+scripts/session_control.sh public-session fault MSENSOR_0 hang
+
+# 다음 configure 전에 해제하거나, 걸어 둔 것과 쓰인 것을 봅니다.
+scripts/session_control.sh public-session fault MSENSOR_0 cancel
+scripts/session_control.sh public-session fault list
+```
+
+fault는 현재 run이 정해진 event에 이르렀을 때나 `stop` (`S`) 또는 `repeat` (`R`) 뒤 RunControl이 다음 run을 설정할 때 적용됩니다. `--message`가 없으면 메시지는 `USB transfer error during configure`입니다. producer마다 fault는 하나만 걸리며, 다시 걸면 바뀌고, 다음 configure가 그것을 씁니다. ALPIDE 평면과 trigger 보드는 지원하지 않습니다.
+
+`error` 뒤 producer 줄은 `ERROR`와 메시지 `Configuration Error`를 보입니다. 이 메시지는 공개 producer 기반이 모든 configure 실패에 넣습니다. 지정한 메시지는 `log` 창과 `EUDAQLog*.log`에 한 줄로 나오고, 이어서 RunControl의 `MSENSOR_0 in ERROR state`가 나옵니다. RunControl은 `ERROR`를 보이며 상태 파일의 `rc_state`는 `ERROR`입니다. 다른 producer는 설정되지만 run은 시작하지 않고 raw 파일도 열리지 않습니다.
+
+`hang` 뒤 producer는 RunControl에 응답하지 않습니다. 그 줄은 이전 run의 상태를 유지하고 수는 멈춥니다. 다른 producer는 설정되며 RunControl은 시간 제한 없이 그 producer를 기다립니다. `rc_state`는 `STOPPED`로 남습니다.
+
+공개 RunControl은 configure를 다시 시도하지 않습니다. `error` 뒤에는 run 순서가 끝나 다음 run이 시작되지 않고 `stop`, `repeat`, `terminate`는 `no applicable run`으로 거절됩니다. `hang` 뒤에는 RunControl이 계속 기다립니다. `end-producer`는 producer를 끝내지만 기다림은 끝내지 못하며, 마지막 run이 멈춘 상태라 `stop`, `repeat`, `terminate`는 거절됩니다. 두 경우 모두 `docker cp`로 출력을 보존하고 새 세션을 시작합니다. 빔 테스트에서 장치를 다시 시작해야 할 때와 같습니다. 이 동작은 공개 RunControl과 producer 소스에서 나온 것입니다. `error` 상태는 configure에서 실패하는 producer의 테스트에서 확인했고, 복구 절차는 공개 이미지에서 처음부터 끝까지 실행해 보지 않았습니다.
+
+명령은 fault를 걸거나 해제하면 `0`, 그러지 못하면(RunControl이 `TERMINATED` 또는 `ERROR`, 해제할 것이 없음) `1`, 잘못된 인수에 `2`를 반환합니다. 거는 조작은 `command-history.jsonl`에 종류 `fault`, producer, 모드, `error`의 메시지, id(`--id`가 없으면 `operator-fault`)와 함께 한 줄로 남고, `cancel`은 종류 `fault_cancel`의 줄을 더합니다. fault를 쓴 configure는 `/tmp/session-run/fault/PRODUCER.state.json`에 `state` `consumed`와 시각을 씁니다. 상태 파일에는 fault가 연습임을 표시하는 필드가 없습니다.
+
 ## producer가 응답을 멈춤
 
 producer가 연결된 채 응답을 멈추면 RunControl 화면에서 그 event 수는 멈추고 다른 수는 계속 늘어나며 상태는 `RUNNING`으로 남을 수 있습니다. data collector는 그 producer를 기다립니다.

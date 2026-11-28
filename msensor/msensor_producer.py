@@ -13,6 +13,7 @@ from msensor.source import SyntheticSource
 from msensor.session_source import SessionSource
 from msensor.stall import Stall
 from msensor.throttle import Throttle
+from msensor.fault import consume as consume_fault
 
 def send_immediately():
     """Disable delayed coalescing of small writes on this process's TCP sockets.
@@ -52,6 +53,16 @@ class MSensorProducer(pyeudaq.Producer):
         self.init=parse_config(self.GetInitConfiguration().as_dict())
 
     def DoConfigure(self):
+        if os.environ.get('SESSION_SOURCE_SOCKET'):
+            fault = consume_fault(os.path.dirname(os.environ['SESSION_SOURCE_SOCKET']), self.name)
+            if fault is not None and fault['mode'] == 'error':
+                # The public producer base reports the fixed status message "Configuration Error";
+                # the cause goes to the EUDAQ log, as from a device library.
+                pyeudaq.EUDAQ_ERROR(self.name + ': ' + fault['message'])
+                raise RuntimeError(fault['message'])
+            if fault is not None:
+                # No answer to configure: the EUDAQ command thread of this producer stays here.
+                while True: time.sleep(1)
         run_config=parse_config(self.GetConfiguration().as_dict())
         settings=dict(self.init); settings.update(run_config)
         if SOURCE_KEYS & settings.keys(): raise ValueError('source settings must be passed via MSENSOR_SOURCE_CONFIG_JSON to prevent EUDAQ tag leakage')
