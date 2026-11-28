@@ -1,11 +1,11 @@
 # SPDX-License-Identifier: LGPL-3.0-or-later
-"""A timed stall of one msensor within the current run.
+"""A timed stall of one producer (an msensor or an ALPIDE plane) within the current run.
 
 The operator command ``session_control.sh NAME stall PRODUCER SECONDS`` leaves a
-request file; the producer reads it from its run loop. While stalled the
-producer keeps answering the stimulus source, so it is not excluded from the
-run, but it does not process or send events. The events of the stall are kept
-and sent after it, in order, as after any slow readout.
+request file; the msensor producer or the virtual ALPIDE board reads it. While
+stalled the device keeps reading the stimulus source, so it is not excluded from
+the run and does not hold back the others, but it sends no events. The events of
+the stall are kept and sent after it, in order, as after any slow readout.
 """
 import json
 import os
@@ -61,7 +61,7 @@ class Stall:
             self.request.unlink(missing_ok=True)
             seconds = float(request['seconds'])
             ident = request['id']
-            if not 0 <= seconds <= MAX_SECONDS or request.get('run') != run:
+            if not 0 <= seconds <= MAX_SECONDS or (run is not None and request.get('run') != run):
                 raise ValueError('request does not apply to this run')
         except (OSError, ValueError, KeyError, TypeError):
             self.info = {'format': 1}

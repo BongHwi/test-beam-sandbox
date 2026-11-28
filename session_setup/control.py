@@ -98,51 +98,70 @@ if action=='end-producer':
         append(root,'end_producer',args.id or 'operator-end-producer',producer=producer,pid=pid,signal=used,ended=ended)
     print('RunControl shows it as disconnected. Next steps: "A producer stops responding" in docs/operator-screen.md.')
     raise SystemExit(result)
-def running_msensor(producer):
-    """The run number when producer is an msensor connected and RUNNING in a running run; exits otherwise."""
+def running_paced(producers):
+    """The run number when every producer is an msensor or ALPIDE plane connected and RUNNING in a running run; exits otherwise."""
     cfg=configparser.ConfigParser(interpolation=None);cfg.read(root/'init.ini')
     names=[x.strip() for key in ('dataproducers','moreproducers') for x in cfg.get('RunControl',key,fallback='').split(',') if x.strip()]
-    msensors=[n for n in names if n.startswith('MSENSOR_')]
-    if producer not in msensors:
-        print(f"unknown or unsupported producer: {producer}; msensor producers of this session: "+(', '.join(msensors) or 'none'),file=sys.stderr);raise SystemExit(2)
+    # msensors and ALPIDE planes (a producer reading a board by serial); not the trigger board.
+    paced=[n for n in names if n.startswith('MSENSOR_') or cfg.has_option('Producer.'+n,'serial')]
+    if len(set(producers))!=len(producers):
+        print('request not sent: a producer is named twice',file=sys.stderr);raise SystemExit(2)
+    for producer in producers:
+        if producer not in paced:
+            print(f"unknown or unsupported producer: {producer}; msensor and ALPIDE producers of this session: "+(', '.join(paced) or 'none'),file=sys.stderr);raise SystemExit(2)
     try:status=json.loads((root/'status.json').read_text())
     except (OSError,ValueError):print('RunControl status is not available',file=sys.stderr);raise SystemExit(1)
-    entry=next((c for c in status.get('connections',[]) if c['name']==producer),None)
-    if status.get('rc_state')!='RUNNING' or entry is None or not entry['connected'] or entry['state']!='RUNNING':
-        print(f'request not sent: {producer} must be connected and RUNNING in a running run',file=sys.stderr);raise SystemExit(1)
-    run=status['run']['number']
-    return run
+    for producer in producers:
+        entry=next((c for c in status.get('connections',[]) if c['name']==producer),None)
+        if status.get('rc_state')!='RUNNING' or entry is None or not entry['connected'] or entry['state']!='RUNNING':
+            print(f'request not sent: {producer} must be connected and RUNNING in a running run',file=sys.stderr);raise SystemExit(1)
+    return status['run']['number']
+def previous_state(folder,producer,run):
+    try:previous=json.loads((folder/(producer+'.state.json')).read_text())
+    except (OSError,ValueError):return {}
+    # A board does not know the run number and records none; it clears its state at each run.
+    return previous if previous.get('run') in (run,None) else {}
+def pace_request(kind,folder,submit,producers,seconds,run,extra,started_text):
+    """Send one stall or throttle request to each producer; exit 0 only if all of them took it."""
+    from session_setup.command_history import append
+    done={'stall':'stalled','throttle':'throttled'}[kind]
+    for producer in producers:
+        previous=previous_state(folder,producer,run)
+        if seconds>0 and previous.get('state')=='active':
+            print(f'request not sent: {producer} is already {done} (id {previous.get("id")}); cancel it first',file=sys.stderr);raise SystemExit(1)
+    ident=args.id or (f'operator-{kind}' if seconds>0 else f'operator-{kind}-cancel')
+    result=0
+    for producer in producers:
+        answer=submit(producer,ident)
+        label=kind.capitalize()
+        if answer is None:
+            print(f'{producer} did not answer within 5 s; no {kind} started. The producer may be an older build or not running.',file=sys.stderr);result=1;continue
+        if seconds==0:
+            if answer.get('state')=='ended':print(f'{label} of {producer} cancelled')
+            else:print(f'Nothing to cancel for {producer}: {answer.get("reason","no "+kind+" in progress")}');result=1
+            continue
+        if answer.get('state')!='active':
+            print(f'{label} of {producer} not started: {answer.get("reason","rejected")}',file=sys.stderr);result=1;continue
+        append(root,kind,ident,producer=producer,run=run,seconds=seconds,**extra,started_monotonic_ns=answer.get('started_monotonic_ns'))
+        print(started_text(producer))
+    raise SystemExit(result)
 if action=='stall':
     from msensor import stall as stall_mod
-    from session_setup.command_history import append
-    if args.json or len(args.rest)!=2: parser.error('usage: stall PRODUCER SECONDS|cancel')
-    producer,length=args.rest
+    if args.json or len(args.rest)<2: parser.error('usage: stall PRODUCER [PRODUCER ...] SECONDS|cancel')
+    *producers,length=args.rest
     try:seconds=0.0 if length=='cancel' else float(length)
     except ValueError:seconds=-1.0
     if not 0<=seconds<=stall_mod.MAX_SECONDS or (seconds==0 and length!='cancel'):
         print(f'request not sent: SECONDS must be above 0 and at most {stall_mod.MAX_SECONDS}, or "cancel"',file=sys.stderr);raise SystemExit(2)
-    run=running_msensor(producer)
-    try:previous=json.loads((root/'stall'/(producer+'.state.json')).read_text())
-    except (OSError,ValueError):previous={}
-    if seconds>0 and previous.get('state')=='active' and previous.get('run')==run:
-        print(f'request not sent: {producer} is already stalled (id {previous.get("id")}); cancel it first',file=sys.stderr);raise SystemExit(1)
-    ident=args.id or ('operator-stall' if seconds>0 else 'operator-stall-cancel')
-    answer=stall_mod.submit(root,producer,seconds,run,ident)
-    if answer is None:
-        print(f'{producer} did not answer within 5 s; no stall started. The producer may be an older build or not stalled in this run.',file=sys.stderr);raise SystemExit(1)
-    if seconds==0:
-        print(f'Stall of {producer} cancelled' if answer.get('state')=='ended' else f'Nothing to cancel: {answer.get("reason","no stall in progress")}');raise SystemExit(0 if answer.get('state')=='ended' else 1)
-    if answer.get('state')!='active':
-        print(f'Stall of {producer} not started: {answer.get("reason","rejected")}',file=sys.stderr);raise SystemExit(1)
-    append(root,'stall',ident,producer=producer,run=run,seconds=seconds,started_monotonic_ns=answer.get('started_monotonic_ns'))
-    print(f'{producer} stalled for {length} s in run {run}; it keeps answering and continues in the same run.')
-    raise SystemExit(0)
+    run=running_paced(producers)
+    pace_request('stall',stall_mod.directory(root),lambda producer,ident:stall_mod.submit(root,producer,seconds,run,ident),
+                 producers,seconds,run,{},
+                 lambda producer:f'{producer} stalled for {length} s in run {run}; it keeps answering and continues in the same run.')
 if action=='throttle':
     from msensor import throttle as throttle_mod
-    from session_setup.command_history import append
-    usage='usage: throttle PRODUCER --factor FACTOR SECONDS | throttle PRODUCER cancel'
-    if args.json or len(args.rest)!=2: parser.error(usage)
-    producer,length=args.rest
+    usage='usage: throttle PRODUCER [PRODUCER ...] --factor FACTOR SECONDS | throttle PRODUCER [PRODUCER ...] cancel'
+    if args.json or len(args.rest)<2: parser.error(usage)
+    *producers,length=args.rest
     if length=='cancel':
         if args.factor is not None: parser.error(usage)
         seconds=0.0;factor=None
@@ -153,22 +172,10 @@ if action=='throttle':
         factor=args.factor
         reason=throttle_mod.check(seconds,factor)
         if reason: print('request not sent: '+reason,file=sys.stderr);raise SystemExit(2)
-    run=running_msensor(producer)
-    try:previous=json.loads((throttle_mod.directory(root)/(producer+'.state.json')).read_text())
-    except (OSError,ValueError):previous={}
-    if seconds>0 and previous.get('state')=='active' and previous.get('run')==run:
-        print(f'request not sent: {producer} is already throttled (id {previous.get("id")}); cancel it first',file=sys.stderr);raise SystemExit(1)
-    ident=args.id or ('operator-throttle' if seconds>0 else 'operator-throttle-cancel')
-    answer=throttle_mod.submit(root,producer,seconds,factor,run,ident)
-    if answer is None:
-        print(f'{producer} did not answer within 5 s; no throttle started. The producer may be an older build or not throttled in this run.',file=sys.stderr);raise SystemExit(1)
-    if seconds==0:
-        print(f'Throttle of {producer} cancelled' if answer.get('state')=='ended' else f'Nothing to cancel: {answer.get("reason","no throttle in progress")}');raise SystemExit(0 if answer.get('state')=='ended' else 1)
-    if answer.get('state')!='active':
-        print(f'Throttle of {producer} not started: {answer.get("reason","rejected")}',file=sys.stderr);raise SystemExit(1)
-    append(root,'throttle',ident,producer=producer,run=run,seconds=seconds,factor=factor,started_monotonic_ns=answer.get('started_monotonic_ns'))
-    print(f'{producer} throttled to {factor:g} of its rate for {length} s in run {run}; it stays RUNNING and sends the rest after the throttle.')
-    raise SystemExit(0)
+    run=running_paced(producers)
+    pace_request('throttle',throttle_mod.directory(root),lambda producer,ident:throttle_mod.submit(root,producer,seconds,factor,run,ident),
+                 producers,seconds,run,{'factor':factor},
+                 lambda producer:f'{producer} throttled to {factor:g} of its rate for {length} s in run {run}; it stays RUNNING and sends the rest after the throttle.')
 if action=='fault':
     from msensor import fault as fault_mod
     from session_setup.command_history import append
