@@ -14,7 +14,7 @@ import time
 from msensor.stall import _write, submit as _submit
 
 # The backlog of a throttle, SECONDS * (1 - FACTOR), stays within the limit of a
-# stall, which keeps the source within its 200 s lead over the slowest participant.
+# stall, which bounds the events a device holds.
 MAX_BACKLOG_SECONDS = 120
 MAX_SECONDS = 3600
 

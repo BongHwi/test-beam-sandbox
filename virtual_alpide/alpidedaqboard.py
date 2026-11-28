@@ -12,6 +12,9 @@ import time
 
 _PARAMS=json.loads(pathlib.Path(__file__).with_name('response.json').read_text())
 
+# Run time a board may hold beyond the 120 s limit of a stall before it waits again.
+_MAX_HELD_NS=130_000_000_000
+
 def _pace_for(serial, socket_path):
     """Stall and throttle requests of the producer reading this board, or None.
 
@@ -114,20 +117,24 @@ class ALPIDEDAQBoard:
                     connection.close();self._connection=None;self._reader=None;raise
                 self._armed=True;self._stopping=False;self._finished=False;self._ack=None;self._event_count=0
                 self._held.clear();self._source_done=False;self._pulled_ns=0;self._pace=_pace_for(self.serial,path)
-    def _pull(self):
-        """Take every event the source has ready; return its last wait reply or None."""
+    def _pull(self,single=False):
+        """Take the events the source has ready (one with single); return its last wait reply or None."""
         while not self._source_done:
             r=self._request({'op':'next','serial':self.serial,'ack':self._ack})
             self._ack=None
             if r.get('kind')=='event':
-                # Acknowledged at once, so the source is not held by a paced producer.
+                # Acknowledged with the next request, so a paced producer does not hold the source.
                 trigger=r['trigger'];self._ack=trigger;self._pulled_ns=r['time_ps']//1000
                 self._held.append((r['time_ps']//1000,encode_frame(trigger,r['time_ps'],r['pixels'],r.get('chipid',0x10))))
+                if single:return None
                 continue
             if r.get('kind')=='finished':
                 self._source_done=True;self._reader.close();self._connection.close();self._reader=None;self._connection=None
+                # A stall or throttle ends with the source, as at the end of the run.
+                if self._pace:self._pace.finish()
                 return None
             if r.get('kind')!='wait':raise RuntimeError('invalid stimulus response')
+            self._pulled_ns=max(self._pulled_ns,r.get('watermark_ps',0)//1000)
             return r
         return None
     def event_read(self):
@@ -140,12 +147,20 @@ class ALPIDEDAQBoard:
                         time.sleep(.05)
                         return b''
                     raise RuntimeError('board is not armed')
-                # Read ahead of the producer only while paced; otherwise a slow reader
-                # holds the source as before.
+                # While paced, or while a backlog is handed on, the board reads everything
+                # the source has ready, so neither the source nor the other producers wait
+                # and the source keeps hearing from it. Otherwise it reads one event at a
+                # time, as before, so a reader slower than the beam still holds the source;
+                # a backlog of more than _MAX_HELD_NS of run time does too.
                 paced=self._pace is not None and (self._pace.stalled or self._pace.throttled)
-                r=self._pull() if paced or not self._held else None
+                backlog=self._pulled_ns-self._held[0][0] if self._held else 0
+                if paced or (self._held and backlog<_MAX_HELD_NS): r=self._pull()
+                elif not self._held: r=self._pull(single=True)
+                else: r=None
                 count=self._pace.release(self._held,lambda item:item[0],self._pulled_ns) if self._pace else len(self._held)
                 if count:
+                    # The stop drain deadline counts from the last event handed on.
+                    if self._stopping:self._stop_started=time.monotonic()
                     self._event_count+=1;return self._held.popleft()[1]
                 if self._source_done and not self._held:
                     self._armed=False;self._finished=True;return b''

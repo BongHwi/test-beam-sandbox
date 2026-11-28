@@ -78,7 +78,9 @@ class SessionSource:
                                                  item['col'], item['row']))
             elif r['kind'] == 'wait':
                 self.watermark = max(self.watermark, r.get('watermark_ps', 0) // 1000)
-                break
+                # Each request acknowledges one sent trigger; after a held backlog is
+                # sent, keep asking until every one is acknowledged.
+                if not self.sent: break
             elif r['kind'] == 'finished':
                 self.finished = True
                 if r.get('source_finished'):
