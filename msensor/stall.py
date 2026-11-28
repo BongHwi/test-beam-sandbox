@@ -87,14 +87,14 @@ class Stall:
         self._end('run_ended')
 
 
-def submit(root, name, seconds, run, ident, wait=5.0):
+def submit(root, name, seconds, run, ident, wait=5.0, folder=None, extra=None):
     """Operator side: send a request and wait for the producer's answer."""
-    folder = directory(root)
+    folder = directory(root) if folder is None else folder
     folder.mkdir(exist_ok=True)
     state = folder / (name + '.state.json')
     previous = state.stat().st_mtime_ns if state.exists() else None
     _write(folder / (name + '.request.json'),
-           {'id': ident, 'seconds': seconds, 'run': run})
+           {'id': ident, 'seconds': seconds, 'run': run, **(extra or {})})
     deadline = time.monotonic() + wait
     while time.monotonic() < deadline:
         try:

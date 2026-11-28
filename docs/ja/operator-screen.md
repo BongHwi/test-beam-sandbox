@@ -49,6 +49,40 @@ scripts/session_control.sh public-session settings
 scripts/session_control.sh public-session set trigger count "1xx1 xxx1"
 ```
 
+公称ビーム rate `[beam] rate_hz` も、セットアップファイルと同じ範囲（`1`–`1000`、rate スパイクがあるときは `rate_hz` と `spike_factor` の積が `1000` 以下）で次の run から変更できます:
+
+```sh
+scripts/session_control.sh public-session set beam rate_hz 300
+```
+
+ビーム rate は RunControl の設定ではありません。セッションソースが次の run を始めるときに読み込み、セットアップの rate に加える非公開の部分（最大 20 Hz）はそのまま保ちます。`run<number>.conf` には含まれず、`settings` には `beam rate_hz` として表示されます。run が始まるとセッションソースが公称 rate とソースの run 番号を含む種類 `beam_rate` の行を `source.sock.session.log` に書き込みます。この行はセットアップと異なる rate で run が始まるときに書き込まれます。最初に変更した後は各 run の公称 rate をセッションディレクトリの `beam-runs.jsonl` にも記録するため、`settings` は現在の run と次の run の rate を比べ、QA は変更された rate を `settings_changed` に含めます。他の `[beam]` の項目はセッション開始時のままです。このコマンドは EUDAQ モード用です。
+
+## 開始に失敗する run
+
+RunControl は各 run の開始前にすべての producer を設定するため、configure で失敗するデバイスは、前の run が正常でも次の run の開始を妨げます。configure 中に読み出しリンクが切れた場合と同じです。練習用に、`fault` は msensor 1 台の次の configure にこの失敗を仕掛けます。現在の run は変わりません:
+
+```sh
+# MSENSOR_0 の次の configure がメッセージとともに失敗します。
+scripts/session_control.sh public-session fault MSENSOR_0 error --message "USB transfer error" --id practice-fault
+
+# MSENSOR_0 の次の configure が応答しません。
+scripts/session_control.sh public-session fault MSENSOR_0 hang
+
+# 次の configure の前に解除するか、仕掛けたものと使われたものを表示します。
+scripts/session_control.sh public-session fault MSENSOR_0 cancel
+scripts/session_control.sh public-session fault list
+```
+
+fault は、現在の run が設定されたイベント数に達したときか、`stop` (`S`) または `repeat` (`R`) の後に RunControl が次の run を設定するときに適用されます。`--message` がなければメッセージは `USB transfer error during configure` です。producer ごとに fault は一つだけで、もう一度仕掛けると置き換わり、次の configure で使われます。ALPIDE 平面と trigger ボードには対応しません。
+
+`error` の後、producer の行は `ERROR` とメッセージ `Configuration Error` を示します。このメッセージは、すべての configure の失敗時に公開 producer の基盤が設定します。指定したメッセージは `log` ウィンドウと `EUDAQLog*.log` に一行で出力され、続いて RunControl の `MSENSOR_0 in ERROR state` が出力されます。RunControl は `ERROR` を示し、状態ファイルの `rc_state` は `ERROR` です。他の producer は設定されますが、run は始まらず、raw ファイルも開かれません。
+
+`hang` の後、producer は RunControl に応答しません。その行は前の run の状態のままで、数の更新は止まります。他の producer は設定され、RunControl は時間制限なしにその producer を待ちます。`rc_state` は `STOPPED` のままです。
+
+公開 RunControl は configure をやり直しません。`error` の後は一連の run が終わり、次の run は始まらず、`stop`、`repeat`、`terminate` は `no applicable run` で拒否されます。`hang` の後は RunControl が待ち続けます。`end-producer` は producer を終了しますが、待機状態は終わらず、最後の run が停止した状態のため `stop`、`repeat`、`terminate` は拒否されます。どちらの場合も `docker cp` で出力を保存し、新しいセッションを開始します。テストビームでデバイスを再起動する必要があるときと同じです。この動作は公開 RunControl と producer のソースコードによるものです。`error` 状態は configure で失敗する producer の試験で確認しましたが、復旧の手順は公開イメージで最初から最後まで実行していません。
+
+コマンドは fault を仕掛けるか解除すれば `0`、できなければ（RunControl が `TERMINATED` または `ERROR`、解除するものがない）`1`、不正な引数に `2` を返します。仕掛ける操作は `command-history.jsonl` に種類 `fault`、producer、モード、`error` のメッセージ、id（`--id` がなければ `operator-fault`）とともに一行で残り、`cancel` は種類 `fault_cancel` の行を加えます。configure で fault が使われると、`/tmp/session-run/fault/PRODUCER.state.json` に `state` `consumed` と時刻が書き込まれます。状態ファイルには fault が練習用であることを示すフィールドはありません。
+
 ## producer が応答を止めたとき
 
 producer が接続されたまま応答を止めると、RunControl 画面ではそのイベント数が止まり、他の数は増え続け、状態は `RUNNING` のままになることがあります。data collector はその producer を待ちます。
@@ -79,6 +113,24 @@ scripts/session_control.sh public-session stall MSENSOR_0 cancel
 `SECONDS` は 0 より大きく 120 以下の数です。対象は実行中の run で接続され `RUNNING` の msensor（`MSENSOR_N`）で、ALPIDE プレーンとトリガーボードは対象外です。停滞中はその producer の data event 数と `run.events` は増えず、他の producer は数え続け、producer の状態項目 `stalled` は `1` です。停滞中の event は捨てず、順に保持して停滞後に送るため、その後は数が急に増え、run の raw ファイルは 1 つの run として閉じます。stop 要求、run の終了、`cancel` が停滞を終え、停滞は次の run に持ち越されません。120 秒の制限は、source が最も遅い参加者より先行できる上限（200 秒）に収めるためです。collector は遅い読み出しと同様に停滞した producer を待ちます。上限に近い停滞は公開イメージで最初から最後まで実行していません。
 
 コマンドは停滞が始まれば `0`、始まらなければ（実行中でない、すでに停滞中、5 秒以内に応答なし）`1`、不正な引数に `2` を返します。操作は `command-history.jsonl` に種類 `stall`、producer、run、秒、id（`--id` がなければ `operator-stall`）、producer の開始時刻 `started_monotonic_ns` とともに 1 行で残ります。終了はそこではなく `/tmp/session-run/stall/PRODUCER.state.json`（`state` が `ended`、`reason` が `elapsed`、`cancelled` または `run_ended`）にあります。
+
+## run 内で遅くなったデバイス
+
+`throttle` は、接続と `RUNNING` 状態、ビームをそのままに、msensor 1 台が指定した時間だけ event の一部しか送らないようにします。ある読み出しシステムのブリッジソフトウェアが rate を制限した場合と同じです。停滞と違い、デバイスは送り続け、遅くなるだけです:
+
+```sh
+# MSENSOR_0 は現在の run で 150 秒間、event の約 3 分の 1 だけを送ります。
+scripts/session_control.sh public-session throttle MSENSOR_0 --factor 0.33 150 --id practice-throttle
+
+# throttle を早く終えます。
+scripts/session_control.sh public-session throttle MSENSOR_0 cancel
+```
+
+`FACTOR` は 0 より大きく 1 より小さい数です。producer は run 時間を壁時計の `FACTOR` 倍の速さでしか処理しないため、その data event 数は普段の約 `FACTOR` 倍の rate で増え、他の producer は普段の rate のままです。`run.events` は各 producer のイベント数の最小値なので遅いデバイスに従い、producer の状態フィールド `throttled` は `1` です。処理していない event は捨てずに順に保持し、throttle の後に送るため、そのとき数が速く増え、run は設定したイベント数で一つの run として閉じます。event を捨てないのは、公開 collector が trigger 番号を比べずに各 producer の次の event を一つずつ集めて event を作るためです。event が一つ欠けると、そのデバイスの以後の event がすべてずれます。collector のキューの長さが 10 秒以上異なると、RunControl 画面の collector の行にキューの長さとともに `Warning! Out of sync!` が表示されます。テストビームで一つのシステムが遅れたときと同じです。
+
+溜まる量 `SECONDS x (1 - FACTOR)` は停滞の上限と同じ 120 秒までで、source が最も遅い参加者より先に進む上限（200 秒）内に収めます。`SECONDS` は 3600 以下です。`FACTOR` が 0.33 なら 179 秒までです。対象は実行中の run で接続されており `RUNNING` 状態の msensor（`MSENSOR_N`）でなければならず、ALPIDE 平面と trigger ボードには対応していません。throttle は stop 要求、run の終わり、または `cancel` で終了し、次の run には持ち越されません。throttle 中の停滞が優先し、throttle は停滞の後、そのときのデバイスの位置から続きます。`cancel` を含む throttle の要求には停滞中も応答します。上限に近い throttle は公開イメージで最初から最後まで実行していません。
+
+コマンドは throttle が始まれば `0`、始まらなければ（実行中でない、すでに throttle 中、5 秒以内に応答なし）`1`、不正な引数に `2` を返します。操作は `command-history.jsonl` に種類 `throttle`、producer、run、秒数、factor、id（`--id` がなければ `operator-throttle`）、`started_monotonic_ns` とともに 1 行で残ります。終了状態は `/tmp/session-run/throttle/PRODUCER.state.json` に残ります（`state` `ended`、`reason` `elapsed`、`cancelled` または `run_ended`）。
 
 ## QA の結果ファイル
 

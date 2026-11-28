@@ -118,6 +118,13 @@ BEAM = {
                        '(sigma squared, mm2)', 0.000001, 10000, count=2),
     'rate_hz': Item('number', BEAM_NOMINAL['rate_hz'], 'nominal particle rate in Hz; the session adds up to 20 Hz '
                     'privately', 1, 1000),
+    'spike_factor': Item('number', 1, 'rate spikes within each run, as at a top-up injection: the rate is multiplied '
+                         'by this factor for spike_length_s every spike_period_s of run time, from spike_first_s; '
+                         '1 has no spikes; rate_hz times spike_factor is at most 1000', 1, 5),
+    'spike_length_s': Item('number', 3, 'length of one rate spike in seconds', 0.1, 60),
+    'spike_period_s': Item('number', 90, 'time from the start of one rate spike to the next, in seconds of run time; '
+                           'longer than spike_length_s', 1, 3600),
+    'spike_first_s': Item('number', 30, 'run time of the first rate spike in seconds', 0, 3600),
 }
 POSITIONS = {
     'offset_max_mm': Item('number', 5, 'the actual device positions differ from the positions in this file by up '
@@ -405,6 +412,11 @@ def validate(setup, errors):
             if spread > 0.0075:
                 errors.append(f'[beam]: profile = {beam["profile"]} with spread_mm2 = {_text(vx)}, {_text(vy)} gives an angle spread of {spread * 1000:.2f} mrad in {axis}, above the simulation limit 7.50 mrad; use a smaller spread_mm2')
                 break
+    if beam.get('spike_factor', 1) > 1:
+        if beam['rate_hz'] * beam['spike_factor'] > 1000:
+            errors.append(f'[beam] spike_factor: rate_hz {_text(beam["rate_hz"])} times spike_factor {_text(beam["spike_factor"])} is above 1000 Hz')
+        if beam['spike_period_s'] <= beam['spike_length_s']:
+            errors.append('[beam] spike_period_s: must be longer than spike_length_s')
     plates = setup.get('scintillators', [])
     nums = sorted(p['number'] for p in plates)
     if len(plates) > 4 or nums != list(range(len(plates))):
@@ -805,6 +817,9 @@ def show(setup):
                else 'Positions: actual positions equal the setup (no offsets)')
     out.append(f'Beam: {b["particle"]} {_text(b["energy_gev"])} GeV, {_text(b["rate_hz"])} Hz, '
                f'centre {_text(b["position_mm"])} mm, variance {_text(b["spread_mm2"])} mm2')
+    if b.get('spike_factor', 1) > 1:
+        out.append(f'Beam rate spikes: x{_text(b["spike_factor"])} for {_text(b["spike_length_s"])} s every '
+                   f'{_text(b["spike_period_s"])} s of run time, first at {_text(b["spike_first_s"])} s')
     out.append('Track resolution at each DUT (estimate; see the setup file reference):')
     duts = [d for d in devices if d['kind'] == 'msensor' and d.get('role', 'dut') == 'dut']
     refs = [d for d in devices if d['kind'] == 'alpide' or d.get('role') == 'reference']

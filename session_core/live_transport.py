@@ -20,11 +20,42 @@ from tracksim.stream import ResponseStream, TriggerScheduler
 
 from .trigger import TriggerDecision
 
+PS = 1_000_000_000_000
+
+
+class RateProfile:
+    """Periodic rate spikes as a change of the time axis.
+
+    The scheduler draws trigger times of a constant rate. Read as times of a
+    clock that runs ``factor`` times faster during a spike, they become the
+    times of a Poisson process whose rate is ``factor`` times higher during
+    the spike and unchanged otherwise. The draw itself is not changed.
+    """
+
+    def __init__(self, profile):
+        self.factor = float(profile['factor'])
+        self.length = round(float(profile['length_s']) * PS)
+        self.period = round(float(profile['period_s']) * PS)
+        self.first = round(float(profile['first_s']) * PS)
+        if not (1 <= self.factor <= 5 and 0 < self.length < self.period and self.first >= 0):
+            raise ValueError('invalid rate profile')
+        # Length of one period on the constant-rate axis.
+        self.drawn_period = self.period - self.length + round(self.factor * self.length)
+
+    def run_time(self, drawn_ps):
+        if drawn_ps < self.first:
+            return drawn_ps
+        cycles, within = divmod(drawn_ps - self.first, self.drawn_period)
+        spike = round(self.factor * self.length)
+        offset = round(within / self.factor) if within < spike else self.length + within - spike
+        return self.first + cycles * self.period + offset
+
 
 class LiveTransport:
     SEGMENT_EVENTS = 1024
 
-    def __init__(self, settings, active_at, trigger=None, busy_ps=0):
+    def __init__(self, settings, active_at, trigger=None, busy_ps=0, rate_profile=None):
+        self.profile = RateProfile(rate_profile) if rate_profile else None
         self.decision = TriggerDecision(trigger, settings['beam']['position_mm'][2], busy_ps) if trigger else None
         self.extra_crossings = []
         self.particle_truth = []
@@ -59,6 +90,8 @@ class LiveTransport:
     def _trigger(self):
         result = self.scheduler.next(self.next_global)
         self.next_global += 1
+        if self.profile is not None:
+            result = replace(result, origin_ps=self.profile.run_time(result.origin_ps))
         return result
 
     def _take_trigger(self):
