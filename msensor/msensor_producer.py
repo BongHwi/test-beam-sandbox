@@ -147,11 +147,17 @@ class MSensorProducer(pyeudaq.Producer):
         source = self.device.source
         stalled = False
         throttle_base = None  # (wall ns, device time ns) where the current throttle began
+        throttled = False
         while self.running:
             # A timed stall keeps answering the source (so the producer stays in the run)
             # but neither processes nor sends events; they are sent after the stall.
             if self._stall.active(self._run):
                 if not stalled: stalled = True; self.SetStatusTag('stalled', '1')
+                # Throttle requests are answered during a stall too; a throttle restarts its
+                # clock after the stall, so the stall does not count as throttled time.
+                if self._throttle.active(self._run) is None and throttled:
+                    throttled = False; self.SetStatusTag('throttled', '0')
+                throttle_base = None
                 source.poll()
                 time.sleep(.001)
                 continue
@@ -162,11 +168,11 @@ class MSensorProducer(pyeudaq.Producer):
             factor = self._throttle.active(self._run)
             if factor is not None:
                 now = time.monotonic_ns()
-                if throttle_base is None:
-                    throttle_base = (now, self.device.time); self.SetStatusTag('throttled', '1')
+                if throttle_base is None: throttle_base = (now, self.device.time)
+                if not throttled: throttled = True; self.SetStatusTag('throttled', '1')
                 target = min(target, throttle_base[1] + int((now - throttle_base[0]) * factor))
-            elif throttle_base is not None:
-                throttle_base = None; self.SetStatusTag('throttled', '0')
+            elif throttled:
+                throttle_base = None; throttled = False; self.SetStatusTag('throttled', '0')
             if target > self.device.time:
                 self._send(self.device.advance_to(target))
                 source.mark_processed(self.device.time)

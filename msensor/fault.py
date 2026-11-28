@@ -43,12 +43,18 @@ def arm(root, name, mode, ident, message=None):
 
 def cancel(root, name):
     """Operator side: disarm; returns the record that was armed, or None."""
+    # Take the file away first, as consume does, so a configure cannot use it after this.
     path = directory(root) / (name + '.armed.json')
+    taken = directory(root) / ('.' + name + '.cancelling')
     try:
-        record = json.loads(path.read_text())
-    except (OSError, ValueError):
+        os.replace(path, taken)
+    except OSError:
         return None
-    path.unlink(missing_ok=True)
+    try:
+        record = json.loads(taken.read_text())
+    except (OSError, ValueError):
+        record = None
+    taken.unlink(missing_ok=True)
     return record
 
 

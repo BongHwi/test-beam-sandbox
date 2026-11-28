@@ -22,6 +22,22 @@ LAYOUT_ERROR = 'settings of a session started with --layout are changed in its f
 BEAM_FILE = 'beam-next.json'
 
 
+def run_beam_rate(root, initial, number):
+    """The nominal beam rate of EUDAQ run number, as the session source recorded it."""
+    rate = initial['beam']['rate_hz']
+    try:
+        lines = (Path(root) / 'beam-runs.jsonl').read_text().splitlines()
+    except OSError:
+        return rate
+    for line in lines:
+        try:
+            row = json.loads(line)
+            if number in row['eudaq_runs']: rate = row['nominal_rate_hz']
+        except (ValueError, KeyError, TypeError):
+            continue
+    return rate
+
+
 def beam_rate(root, initial):
     try:
         data = json.loads((Path(root) / BEAM_FILE).read_text())
@@ -114,7 +130,9 @@ def settings(root):
         except (OSError,ValueError,KeyError,TypeError): number=None
         found=next((p for p in root.glob('run*.conf') if p.stem[3:].isdigit() and int(p.stem[3:])==number),None) if number is not None else None
         current=visible(read_conf(original,found)) if found else None
-        if current is not None:current.update(run_number=number,file=found.name)
+        if current is not None:
+            current.update(run_number=number,file=found.name)
+            current['beam']={'rate_hz':run_beam_rate(root,original,number)}
         return {'format':1,'next':nxt,'current':current}
 
 
@@ -138,6 +156,8 @@ def render_settings(doc):
         if 'trigger' in cur and 'trigger' in nxt:
             for key,val in cur['trigger'].items():
                 if val != nxt['trigger'][key]: differences.append(f"trigger {key} {val} (next run: {nxt['trigger'][key]})")
+        if 'beam' in cur and 'beam' in nxt and cur['beam']['rate_hz'] != nxt['beam']['rate_hz']:
+            differences.append(f"beam rate_hz {setupfile._text(cur['beam']['rate_hz'])} (next run: {setupfile._text(nxt['beam']['rate_hz'])})")
         if old['run']['events'] != nxt['run']['events']:
             differences.append(f"run events {old['run']['events']} (next run: {nxt['run']['events']})")
         prefix=f"Current run {cur['run_number']} ({cur['file']})"
@@ -172,12 +192,12 @@ def set_beam(root, initial, item, raw, ident):
             os.replace(tmp,root/BEAM_FILE)
         finally:
             if os.path.exists(tmp):os.unlink(tmp)
-        append(root,'set',ident,section='beam',item=item,value=raw,previous=setupfile._text(previous))
+        append(root,'set',ident,section='beam',item=item,value=setupfile._text(value),previous=setupfile._text(previous))
     try: state=json.loads((root/'status.json').read_text()).get('rc_state')
     except (OSError,ValueError): state=None
     advice=('RunControl has terminated the sequence; no further run will use it.' if state=='TERMINATED' else
             'Applies when the session source starts the next run: when this run reaches its events, or after stop or repeat.')
-    return f'Next run: beam rate_hz {raw} (was {setupfile._text(previous)})\n{advice}'
+    return f'Next run: beam rate_hz {setupfile._text(value)} (was {setupfile._text(previous)})\n{advice}'
 
 
 def set_value(root, section, item, raw, ident):

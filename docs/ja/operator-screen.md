@@ -55,7 +55,7 @@ scripts/session_control.sh public-session set trigger count "1xx1 xxx1"
 scripts/session_control.sh public-session set beam rate_hz 300
 ```
 
-ビーム rate は RunControl の設定ではありません。セッションソースが次の run を始めるときに読み込み、セットアップの rate に加える非公開の部分（最大 20 Hz）はそのまま保ちます。`run<number>.conf` には含まれず、`settings` は `beam rate_hz` として表示し、変更した rate で run が始まるとセッションソースが公称 rate とソースの run 番号を含む種類 `beam_rate` の行を `source.sock.session.log` に書きます。他の `[beam]` の項目はセッション開始時のままです。このコマンドは EUDAQ モード用です。
+ビーム rate は RunControl の設定ではありません。セッションソースが次の run を始めるときに読み込み、セットアップの rate に加える非公開の部分（最大 20 Hz）はそのまま保ちます。`run<number>.conf` には含まれず、`settings` は `beam rate_hz` として表示し、run が始まるとセッションソースが公称 rate とソースの run 番号を含む種類 `beam_rate` の行を `source.sock.session.log` に書きます。この行はセットアップと異なる rate で run が始まるときに書きます。最初に変更した後は各 run の公称 rate をセッションディレクトリの `beam-runs.jsonl` にも記録するため、`settings` は現在の run と次の run の rate を比べ、QA は変更された rate を `settings_changed` に含めます。他の `[beam]` の項目はセッション開始時のままです。このコマンドは EUDAQ モード用です。
 
 ## 開始に失敗する run
 
@@ -128,7 +128,7 @@ scripts/session_control.sh public-session throttle MSENSOR_0 cancel
 
 `FACTOR` は 0 より大きく 1 より小さい数です。producer は run 時間を壁時計の `FACTOR` 倍の速さでしか処理しないため、その data event 数は普段の約 `FACTOR` 倍で増え、他の producer は普段の rate のままです。`run.events` は producer の数の最小値なので遅いデバイスに従い、producer の状態フィールド `throttled` は `1` です。処理していない event は捨てずに順に保持し、throttle の後に送るため、そのとき数が速く増え、run は設定したイベント数で一つの run として閉じます。event を捨てないのは、公開 collector が trigger 番号を比べずに各 producer の次の event を一つずつ集めて event を作るためです。event が一つ欠けると、そのデバイスの以後の event がすべてずれます。collector のキューの長さが 10 秒以上異なると、RunControl 画面の collector の行にキューの長さとともに `Warning! Out of sync!` が表示され、テストビームで一つのシステムが遅れたときと同じです。
 
-溜まる量 `SECONDS x (1 - FACTOR)` は停滞の上限と同じ 120 秒までで、source が最も遅い参加者より先に進む上限（200 秒）の中に収めます。`SECONDS` は 3600 以下です。`FACTOR` 0.33 なら 179 秒までです。対象は実行中の run で接続され `RUNNING` の msensor（`MSENSOR_N`）でなければならず、ALPIDE 平面と trigger ボードには対応しません。stop 要求、run の終わり、`cancel` が throttle を終わらせ、throttle は次の run に持ち越されません。throttle 中の停滞が優先し、throttle はその後に続きます。上限に近い throttle は公開イメージで最初から最後まで実行していません。
+溜まる量 `SECONDS x (1 - FACTOR)` は停滞の上限と同じ 120 秒までで、source が最も遅い参加者より先に進む上限（200 秒）の中に収めます。`SECONDS` は 3600 以下です。`FACTOR` 0.33 なら 179 秒までです。対象は実行中の run で接続され `RUNNING` の msensor（`MSENSOR_N`）でなければならず、ALPIDE 平面と trigger ボードには対応しません。stop 要求、run の終わり、`cancel` が throttle を終わらせ、throttle は次の run に持ち越されません。throttle 中の停滞が優先し、throttle は停滞の後、そのときのデバイスの位置から続きます。`cancel` を含む throttle の要求には停滞中も応答します。上限に近い throttle は公開イメージで最初から最後まで実行していません。
 
 コマンドは throttle が始まれば `0`、始まらなければ（実行中でない、すでに throttle 中、5 秒以内に応答なし）`1`、不正な引数に `2` を返します。操作は `command-history.jsonl` に種類 `throttle`、producer、run、秒、factor、id（`--id` がなければ `operator-throttle`）、`started_monotonic_ns` とともに 1 行で残ります。終わりは `/tmp/session-run/throttle/PRODUCER.state.json` に残ります（`state` `ended`、`reason` `elapsed`、`cancelled` または `run_ended`）。
 
