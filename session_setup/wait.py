@@ -16,7 +16,7 @@ while time.monotonic()<deadline:
     if mode=='closed' and state=='TERMINATED':
         print('Run closed.');raise SystemExit(0)
     if mode=='ready' and state=='RUNNING':
-        if any(c['name'].startswith('MSENSOR_') and c['message']=='source_finished' for c in status.get('connections',[])):
+        if any(c['name'].startswith('MSENSOR_') and (c['message']=='source_finished' or c.get('source_limit')) for c in status.get('connections',[])):
             print('Example source finished; the run can be stopped.');raise SystemExit(0)
     time.sleep(.05)
 raise SystemExit('Timed out waiting for session state.')

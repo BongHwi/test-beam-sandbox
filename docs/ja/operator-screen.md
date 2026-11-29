@@ -142,6 +142,29 @@ throttle 中は collector の中の他の producer のキューが伸びます�
 
 コマンドは指定したすべての producer で throttle が始まれば `0`、一つでも始まらなければ（実行中でない、すでに throttle 中、5 秒以内に応答なし）`1`、同じ producer を 2 回指定した場合を含め、不正な引数では `2` を返します。始まった throttle ごとに、`command-history.jsonl` に種類 `throttle`、producer、run、秒数、factor、id（`--id` がなければ `operator-throttle`）、`started_monotonic_ns` を含む 1 行が加わります。終了は `/tmp/session-run/throttle/PRODUCER.state.json` に記録されます（`state` は `ended`、`reason` は `elapsed`、`cancelled`、または `run_ended`。停滞と同じく ALPIDE プレーンでは `run` がありません）。
 
+## エラーを報告し続けるデバイス
+
+`error_flood` は、1 台の msensor が接続と `RUNNING` 状態を保ち、event を送り続け、ビームもそのままに、指定した時間だけ同じエラー行を繰り返し報告するようにします。データは流れ続けているのに、デバイスライブラリが読み出しエラーを報告し続ける場合と同じです。文言のほかには何も現れません。数は増え続け、RunControl は `RUNNING` のままです。
+
+```sh
+# MSENSOR_0 は現在の run で 3600 秒間、約 2 秒ごとにエラー行を報告します。
+scripts/session_control.sh public-session error_flood MSENSOR_0 --message "I2C read error, retrying" --rate 0.5 3600 --id practice-flood
+
+# 既定の文言 "read error, retrying" で 600 秒間、警告だけを報告します。
+scripts/session_control.sh public-session error_flood MSENSOR_0 --level warn 600
+
+# 早めに終えます。
+scripts/session_control.sh public-session error_flood MSENSOR_0 cancel
+```
+
+繰り返すたびに、producer 名で始まる `ERROR` レベル（`--level warn` なら `WARN`）の行が `log` ウィンドウと `EUDAQLog*.log` に出ます。同じ文言がその producer の状態メッセージにもなり、RunControl 画面の producer の行と `status.json` の `connections[].message` に表示されます。このとき `connected` は true、`state` は `RUNNING` です。メッセージは次の状態更新で RunControl に届くので、コマンドから数秒遅れて表示されることがあります。その producer の data event 数、`run.events`、`rc_state` は影響を受けず、ほかの producer もそのままです。公開 RunControl は `ERROR` 状態の producer にだけ反応し、メッセージやログ行には反応しません。
+
+時間切れや `cancel` で終わった後も、実際のデバイスの最後のメッセージと同じように、状態メッセージは残ります。run の終わりに公開 producer 基盤が `Stopped` に置き換え、次の run は `Started` で始まります。ソースが終わると msensor が状態メッセージとして `source_finished` を報告する有限の例では、その run の残りの間、flood の文言がその代わりになります。`wait_session.sh ready` はそれでもソースの終わりを検知します。flood は stop 要求や run の終了でも終了し、次の run には持ち越されません。
+
+`SECONDS` は 0 より大きく 7200 以下です。`--rate` は 1 秒あたりの行数で、0.1 から 10 までです（既定 0.5）。`--message` は 1 行で 1〜200 文字です（既定 `read error, retrying`）。`--level` は `error`（既定）または `warn` です。指定する producer は、実行中の run で接続されており `RUNNING` 状態の msensor（`MSENSOR_N`）でなければならず、1 つのコマンドに 1 台です。error flood は同じ producer の停滞や throttle とは独立に動きます。1 時間の flood は公開イメージで最初から最後まで実行していません。
+
+コマンドは、flood が始まるか解除されたときに `0`、そうでないとき（実行中でない、すでに flood 中、解除するものがない、5 秒以内に応答がない）に `1`、不正な引数に `2` を返します。始まった flood ごとに、`command-history.jsonl` に種類 `error_flood`、producer、run、秒数、rate、level、メッセージ、id（`--id` がなければ `operator-error-flood`）、`started_monotonic_ns` が 1 行で残ります。終了は `/tmp/session-run/error_flood/PRODUCER.state.json` に記録されます（`state` は `ended`、`reason` は `elapsed`、`cancelled` または `run_ended`、行数は `lines`）。
+
 ## QA の結果ファイル
 
 QA は実行のたびにセッションのコンテナーの `/tmp/session-run/qa/latest.json`（最後の QA）を書き、`status` が `ok` なら `/tmp/session-run/qa/history.jsonl` に一行を加えます。次の項目が保持されます:
