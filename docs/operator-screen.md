@@ -144,7 +144,7 @@ The command exits with 0 when every named producer started the throttle, 1 when 
 
 ## A device that keeps reporting errors
 
-`error_flood` makes one msensor report the same error line again and again for a given time while it stays connected and `RUNNING`, keeps sending its events and the beam is unchanged, as a device library that keeps reporting read errors while its data still flows. Nothing but the text shows it: the counts keep rising and RunControl stays `RUNNING`.
+`error_flood` makes one msensor report the same error line again and again for a given time while it stays connected and `RUNNING` and keeps sending its events, with the beam unchanged. This mirrors a device library that keeps reporting read errors while its data still flows. Nothing but the text shows it: the counts keep rising and RunControl stays `RUNNING`.
 
 ```sh
 # MSENSOR_0 reports an error line about every 2 s for 3600 s of the current run.
@@ -157,13 +157,13 @@ scripts/session_control.sh public-session error_flood MSENSOR_0 --level warn 600
 scripts/session_control.sh public-session error_flood MSENSOR_0 cancel
 ```
 
-Each repetition is a line of level `ERROR` (or `WARN` with `--level warn`) that begins with the producer name, in the `log` window and in `EUDAQLog*.log`. The text is also the status message of that producer: the RunControl screen shows it on the producer line, and `status.json` shows it in `connections[].message`, with `connected` true and `state` `RUNNING`. The message reaches RunControl with the next status update, so it can appear a few seconds after the command. The data event count of the producer, `run.events` and `rc_state` are not changed, and neither are the other producers. The public RunControl reacts only to a producer in the `ERROR` state, not to messages or log lines.
+Each repetition is a line of level `ERROR` (or `WARN` with `--level warn`) that begins with the producer name, in the `log` window and in `EUDAQLog*.log`. The text is also the status message of that producer: the RunControl screen shows it on the producer line, and `status.json` shows it in `connections[].message`, with `connected` true and `state` `RUNNING`. The message reaches RunControl with the next status update, so it can appear a few seconds after the command. The data event count of the producer, `run.events` and `rc_state` are not affected, and neither are the other producers. The public RunControl reacts only to a producer in the `ERROR` state, not to messages or log lines.
 
 The status message stays after the flood ends by time or by `cancel`, as the last message of a real device does, until the public producer base replaces it at the end of the run with `Stopped`; the next run starts with `Started`. A stop request or the end of the run ends the flood; it never carries over to the next run.
 
 `SECONDS` is above 0 and at most 7200. `--rate` is the number of lines per second, from 0.1 to 10 (default 0.5). `--message` is 1 to 200 characters on one line (default `read error, retrying`). `--level` is `error` (default) or `warn`. The named producer must be an msensor (`MSENSOR_N`) that is connected and `RUNNING` in an active run; one producer per command. An error flood runs independently of a stall or throttle of the same producer. An hour-long flood has not been run end to end in the public images.
 
-The command exits with 0 when the flood started or was cancelled, 1 when it did not (not running, already flooding, nothing to cancel, no answer within 5 s) and 2 for invalid arguments. Each started flood adds a line to `command-history.jsonl` with kind `error_flood`, the producer, the run, the seconds, the rate, the level, the message, the id (`operator-error-flood` without `--id`) and `started_monotonic_ns`; the end is recorded in `/tmp/session-run/error_flood/PRODUCER.state.json` (`state` `ended` with `reason` `elapsed`, `cancelled` or `run_ended`, and the number of `lines`).
+The command exits with 0 when the flood was started or cancelled, 1 when it was not (not running, already flooding, nothing to cancel, no answer within 5 s) and 2 for invalid arguments. Each started flood adds a line to `command-history.jsonl` with kind `error_flood`, the producer, the run, the seconds, the rate, the level, the message, the id (`operator-error-flood` without `--id`) and `started_monotonic_ns`; the end is recorded in `/tmp/session-run/error_flood/PRODUCER.state.json` (`state` `ended` with `reason` `elapsed`, `cancelled` or `run_ended`, and the number of `lines`).
 
 ## QA result files
 

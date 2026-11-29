@@ -150,20 +150,20 @@ throttle 동안 collector 안의 다른 producer 큐가 늘어납니다. collect
 # MSENSOR_0이 현재 run에서 3600초 동안 약 2초마다 오류 줄을 보고합니다.
 scripts/session_control.sh public-session error_flood MSENSOR_0 --message "I2C read error, retrying" --rate 0.5 3600 --id practice-flood
 
-# 기본 문구 "read error, retrying"로 600초 동안 경고만 보고합니다.
+# 기본 문구 "read error, retrying"으로 600초 동안 경고만 보고합니다.
 scripts/session_control.sh public-session error_flood MSENSOR_0 --level warn 600
 
 # 일찍 끝냅니다.
 scripts/session_control.sh public-session error_flood MSENSOR_0 cancel
 ```
 
-되풀이할 때마다 producer 이름으로 시작하는 `ERROR` 수준(`--level warn`이면 `WARN`)의 줄이 `log` 창과 `EUDAQLog*.log`에 남습니다. 같은 문구가 그 producer의 상태 메시지도 되어, RunControl 화면의 producer 줄과 `status.json`의 `connections[].message`에 나옵니다. 이때 `connected`는 true, `state`는 `RUNNING`입니다. 메시지는 다음 상태 갱신 때 RunControl에 전해지므로 명령 뒤 몇 초 늦게 보일 수 있습니다. 그 producer의 data event 수, `run.events`, `rc_state`는 바뀌지 않으며, 다른 producer도 그대로입니다. 공개 RunControl은 `ERROR` 상태인 producer에만 반응하고, 메시지나 로그 줄에는 반응하지 않습니다.
+되풀이할 때마다 producer 이름으로 시작하는 `ERROR` 수준(`--level warn`이면 `WARN`)의 줄이 `log` 창과 `EUDAQLog*.log`에 남습니다. 같은 문구가 그 producer의 상태 메시지로도 쓰여, RunControl 화면의 producer 줄과 `status.json`의 `connections[].message`에 나옵니다. 이때 `connected`는 true, `state`는 `RUNNING`입니다. 메시지는 다음 상태 갱신 때 RunControl에 전해지므로 명령 뒤 몇 초 늦게 보일 수 있습니다. 그 producer의 data event 수, `run.events`, `rc_state`는 영향을 받지 않으며, 다른 producer도 그대로입니다. 공개 RunControl은 `ERROR` 상태인 producer에만 반응하고, 메시지나 로그 줄에는 반응하지 않습니다.
 
-시간이 다 되거나 `cancel`로 끝난 뒤에도, 실제 장치의 마지막 메시지처럼 상태 메시지는 남아 있습니다. run이 끝날 때 공개 producer 기반이 `Stopped`로 바꾸며, 다음 run은 `Started`로 시작합니다. stop 요청이나 run 종료로도 끝나며, 다음 run으로 넘어가지 않습니다.
+시간이 다 되거나 `cancel`로 끝난 뒤에도, 실제 장치의 마지막 메시지처럼 상태 메시지는 남아 있습니다. run이 끝날 때 공개 producer 기반이 `Stopped`로 바꾸며, 다음 run은 `Started`로 시작합니다. flood는 stop 요청이나 run 종료로도 끝나며, 다음 run으로 넘어가지 않습니다.
 
-`SECONDS`는 0보다 크고 7200 이하입니다. `--rate`는 초당 줄 수로 0.1부터 10까지입니다(기본 0.5). `--message`는 한 줄의 1~200자입니다(기본 `read error, retrying`). `--level`은 `error`(기본) 또는 `warn`입니다. 지정한 producer는 실행 중인 run에서 연결되어 있고 `RUNNING` 상태인 msensor(`MSENSOR_N`)여야 하며, 명령 하나에 producer 하나입니다. 같은 producer의 정체나 throttle과는 따로 움직입니다. 한 시간짜리 flood는 공개 이미지에서 처음부터 끝까지 실행해 보지 않았습니다.
+`SECONDS`는 0보다 크고 7200 이하입니다. `--rate`는 초당 줄 수로 0.1부터 10까지입니다(기본 0.5). `--message`는 한 줄로 1~200자입니다(기본 `read error, retrying`). `--level`은 `error`(기본) 또는 `warn`입니다. 지정한 producer는 실행 중인 run에서 연결되어 있고 `RUNNING` 상태인 msensor(`MSENSOR_N`)여야 하며, 명령 하나에 producer 하나입니다. error flood는 같은 producer의 정체나 throttle과는 따로 움직입니다. 한 시간짜리 flood는 공개 이미지에서 처음부터 끝까지 실행해 보지 않았습니다.
 
-명령은 flood가 시작되거나 해제되면 `0`, 그렇지 않으면(실행 중 아님, 이미 flood 중, 해제할 것이 없음, 5초 안에 응답 없음) `1`, 잘못된 인수에 `2`를 반환합니다. 시작된 flood마다 `command-history.jsonl`에 종류 `error_flood`, producer, run, 초, rate, level, 메시지, id(`--id`가 없으면 `operator-error-flood`), `started_monotonic_ns`가 한 줄로 남습니다. 끝은 `/tmp/session-run/error_flood/PRODUCER.state.json`에 기록됩니다(`state` `ended`, `reason` `elapsed`, `cancelled` 또는 `run_ended`, 줄 수 `lines`).
+명령은 flood가 시작되거나 해제되면 `0`, 그렇지 않으면(실행 중 아님, 이미 flood 중, 해제할 것이 없음, 5초 안에 응답 없음) `1`, 잘못된 인수에 `2`를 반환합니다. 시작된 flood마다 `command-history.jsonl`에 종류 `error_flood`, producer, run, 초, rate, level, 메시지, id(`--id`가 없으면 `operator-error-flood`), `started_monotonic_ns`가 한 줄로 남습니다. 끝은 `/tmp/session-run/error_flood/PRODUCER.state.json`에 기록됩니다(`state`는 `ended`, `reason`은 `elapsed`·`cancelled`·`run_ended` 가운데 하나, 줄 수는 `lines`).
 
 ## QA 결과 파일
 
