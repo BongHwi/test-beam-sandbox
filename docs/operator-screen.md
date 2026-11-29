@@ -14,7 +14,7 @@ The public launcher creates `rc` (RunControl), `rp` (reference-plane producers),
 
 In RunControl, `S` stops the current run and proceeds to the next configuration, `R` repeats the current configuration, `T` terminates the sequence, and `Q` exits after termination. These are the public RunControl keys.
 
-A key pressed at the moment the screen redraws a status line can freeze the public RunControl for good: the screen stops changing, the status file and the raw file are no longer written, `updated_monotonic_ns` in the status file stops increasing and requests to the control socket get no answer. Remove the session with `docker rm -f public-session` and start it again. The commands `scripts/session_control.sh public-session stop`, `repeat` and `terminate` do not go through the screen and are not affected.
+A key pressed at the moment the screen redraws a status line can freeze the public RunControl for good: the screen stops changing, the status file and the raw file are no longer written, `updated_monotonic_ns` in the status file stops increasing and requests to the control socket get no answer. Remove the session with `docker rm -f public-session` and start it again. The commands `scripts/session_control.sh public-session stop`, `repeat` and `terminate` do not go through the screen and are not affected. For practice, `rc-freeze` makes RunControl stop answering on demand; see [A RunControl that stops answering](#a-runcontrol-that-stops-answering).
 
 
 For a nestDAQ session, attach to `NESTDAQ:runners`; its seven windows are `redis`, `webctl`, `slowdash`, `runners`, `sources`, `sink` and `dqm`. See [nestDAQ mode](nestdaq.md).
@@ -23,7 +23,7 @@ For a nestDAQ session, attach to `NESTDAQ:runners`; its seven windows are `redis
 
 In another terminal use `scripts/session_control.sh public-session on`, `off`, or `beam-status`. Each command shows the five latest changes with UTC timestamps and the path to the complete history inside the container. After an accepted `on` or `off` that changes the beam, the last line is that change. Add `--json` for the machine-readable response. The beam remains independent of run changes.
 
-`scripts/session_control.sh public-session stop`, `repeat` and `terminate` send the RunControl requests `stop_next`, `repeat` and `terminate`, the same as `S`, `R` and `T` on the screen. Each prints the JSON response of RunControl and exits with 0 when the request was accepted and 1 otherwise. `--id ID` sets the id of the request, which the response and the status file `/tmp/session-run/status.json` repeat in `last_intent`; without it the id is `operator-stop`, `operator-repeat` or `operator-terminate`. An id has 1 to 64 letters, digits, `.`, `-` or `_`; any other id is not sent, and the command exits with 2. The same `--id ID` is also accepted for `on` and `off`.
+`scripts/session_control.sh public-session stop`, `repeat` and `terminate` send the RunControl requests `stop_next`, `repeat` and `terminate`, the same as `S`, `R` and `T` on the screen. Each prints the JSON response of RunControl and exits with 0 when the request was accepted and 1 otherwise, including when RunControl does not answer within 5 s. `--id ID` sets the id of the request, which the response and the status file `/tmp/session-run/status.json` repeat in `last_intent`; without it the id is `operator-stop`, `operator-repeat` or `operator-terminate`. An id has 1 to 64 letters, digits, `.`, `-` or `_`; any other id is not sent, and the command exits with 2. The same `--id ID` is also accepted for `on` and `off`.
 
 Use `scripts/analyze_session.sh public-session` to analyze a snapshot of the current run. Repeat it to obtain a later snapshot, or add `--run NUMBER` for a closed run. Results are written to distinct directories inside the container. The command ends with the values the public analysis wrote to its log: the number of complete events in the snapshot, the last event progress line, the track line and the `Total efficiency of detector ...` line of each DUT. The temporary raw copy is removed after the analysis; `snapshot.json` and the results remain. `scripts/analyze_session.sh public-session --list` lists the run numbers of the raw files, oldest first; the `log` window also shows each run number when the run starts. Acquisition continues during analysis. See [session source and device loss](session-core.md) for source limits and recovery.
 
@@ -97,6 +97,28 @@ scripts/session_control.sh public-session end-producer ALPIDE_plane_2
 The command takes the producer names shown on the RunControl screen and records the operation in `command-history.jsonl`. RunControl then shows the producer as disconnected.
 
 In one test, the remaining producers and collector continued; a `stop` request was accepted but did not finish. Restarting the ended producer in its pane reconnected it, but it stayed `UNINIT` and did not join another run. To use every device again, keep the output with `docker cp` and start a new session.
+
+## A RunControl that stops answering
+
+`rc-freeze` stops the RunControl process of the session for a given time, as a RunControl that no longer answers, while the producers, the collector, the session source and the beam keep running. It gives, on demand, a state like the frozen state of the key press above:
+
+```sh
+# Freeze RunControl for 600 s; it continues by itself afterwards.
+scripts/session_control.sh public-session rc-freeze 600 --id practice-rc-freeze
+
+# Continue it early.
+scripts/session_control.sh public-session rc-freeze cancel
+```
+
+The command sends `SIGSTOP` to the RunControl process; a timer in the container sends `SIGCONT` after `SECONDS`, and `cancel` sends it at once. `SECONDS` is above 0 and at most 1800, so a forgotten freeze ends by itself. Nothing else is signalled, and the producers are not told.
+
+During the freeze the RunControl screen does not change, and `status.json` is no longer written: `seq` and `updated_monotonic_ns` stop, and the file stays valid JSON with the last `rc_state`, counts and messages, which are now old, not zero. A requests of `stop`, `repeat` or `terminate` gets no answer; the command waits 5 s and then exits with 1 and the message `RunControl did not answer within 5 s`. The request has been sent, and RunControl applies it when it continues. The other commands that read the status file, such as `stall`, also see the old status.
+
+The producers send their events directly to the collector, not through RunControl, so the collector keeps building events and the raw file of the run keeps growing during the freeze; unlike the key-press case, the run is not held. RunControl cannot end the run at its event count while it is frozen: after it continues, the counts jump to the current values, and RunControl stops the run at the next check, with more events than the event count. The session source waits for the collector progress only at the end of a run, so the freeze does not hold it. A freeze, and a freeze across the end of a run, have not been run end to end in the public images.
+
+The command exits with 0 when RunControl was frozen or continued, 1 when it was not (RunControl not running, already frozen, nothing to cancel) and 2 for invalid arguments. Before the signal, the command adds a line to `command-history.jsonl` with kind `rc_freeze`, the seconds, the process id `pid`, the `rc_state` of the status file and the id (`operator-rc-freeze` without `--id`); `cancel` adds a line of kind `rc_freeze_cancel` with the id of the freeze. The end is recorded in `/tmp/session-run/rc-freeze/state.json` (`state` `ended` with `reason` `elapsed` or `cancelled`, and `resumed`).
+
+Ending the RunControl process instead of freezing it is not offered: the producers and the collector of the public EUDAQ end when their connection to RunControl closes, so no device would remain.
 
 ## A timed stall within the run
 

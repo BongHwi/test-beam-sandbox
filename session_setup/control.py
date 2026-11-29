@@ -16,7 +16,7 @@ import sys
 
 root=Path('/tmp/session-run')
 parser=argparse.ArgumentParser(description=__doc__)
-parser.add_argument('action',choices=('status','on','off','beam-status','stop','repeat','terminate','set','settings','end-producer','stall','throttle','fault'))
+parser.add_argument('action',choices=('status','on','off','beam-status','stop','repeat','terminate','set','settings','end-producer','stall','throttle','fault','rc-freeze'))
 parser.add_argument('rest',nargs='*')
 parser.add_argument('--json',action='store_true',help='emit the existing machine-readable beam response')
 parser.add_argument('--message',help='message of an error fault (at most 200 characters)')
@@ -27,8 +27,8 @@ if (root/'daq-mode').is_file() and (root/'daq-mode').read_text().strip() == 'nes
     print('error: this command is for the EUDAQ mode; in the nestDAQ mode use: scripts/session_control.sh NAME nestdaq start|stop|status [--json]',file=sys.stderr);raise SystemExit(2)
 # Run requests of the RunControl control socket, with the id each one carries by default.
 RUN_INTENTS={'stop':('stop_next','operator-stop'),'repeat':('repeat','operator-repeat'),'terminate':('terminate','operator-terminate')}
-if args.id is not None and action not in (*RUN_INTENTS, 'on', 'off', 'set', 'end-producer', 'stall', 'throttle', 'fault'):
-    print('--id applies only to on, off, stop, repeat, terminate, set, end-producer, stall, throttle and fault',file=sys.stderr);raise SystemExit(2)
+if args.id is not None and action not in (*RUN_INTENTS, 'on', 'off', 'set', 'end-producer', 'stall', 'throttle', 'fault', 'rc-freeze'):
+    print('--id applies only to on, off, stop, repeat, terminate, set, end-producer, stall, throttle, fault and rc-freeze',file=sys.stderr);raise SystemExit(2)
 if args.message is not None and action != 'fault':
     print('--message applies only to fault',file=sys.stderr);raise SystemExit(2)
 if args.factor is not None and action != 'throttle':
@@ -176,6 +176,32 @@ if action=='throttle':
     pace_request('throttle',throttle_mod.directory(root),lambda producer,ident:throttle_mod.submit(root,producer,seconds,factor,run,ident),
                  producers,seconds,run,{'factor':factor},
                  lambda producer:f'{producer} throttled to {factor:g} of its rate for {length} s in run {run}; it stays RUNNING and sends the rest after the throttle.')
+if action=='rc-freeze':
+    from session_setup import rc_freeze
+    from session_setup.command_history import append
+    usage='usage: rc-freeze SECONDS | rc-freeze cancel'
+    if args.json or len(args.rest)!=1: parser.error(usage)
+    length=args.rest[0]
+    if length=='cancel':
+        if args.id is not None: parser.error(usage)
+        record=rc_freeze.end(root,'cancelled')
+        if record is None:print('Nothing to cancel: RunControl is not frozen by rc-freeze');raise SystemExit(1)
+        append(root,'rc_freeze_cancel',record['id'],pid=record['pid'],resumed=record['resumed'])
+        if record['resumed']:print(f"RunControl (process {record['pid']}) continued (freeze id {record['id']}). Its status file is updated again with the next status change.")
+        else:print(f"Freeze {record['id']} cleared; RunControl (process {record['pid']}) no longer exists, so nothing was continued.")
+        raise SystemExit(0)
+    try:seconds=float(length)
+    except ValueError:parser.error(usage)
+    if not 0<seconds<=rc_freeze.MAX_SECONDS:
+        print(f'request not sent: SECONDS must be above 0 and at most {rc_freeze.MAX_SECONDS}, or "cancel"',file=sys.stderr);raise SystemExit(2)
+    ident=args.id or 'operator-rc-freeze'
+    try:state=json.loads((root/'status.json').read_text()).get('rc_state')
+    except (OSError,ValueError):state=None
+    record,reason=rc_freeze.freeze(root,seconds,ident,lambda r:append(root,'rc_freeze',ident,seconds=seconds,pid=r['pid'],rc_state=state))
+    if record is None:print('request not sent: '+reason,file=sys.stderr);raise SystemExit(1)
+    print(f'RunControl (process {record["pid"]}) frozen for {length} s; it continues by itself afterwards, or with: rc-freeze cancel.')
+    print('Nothing else is signalled: producers, collector, session source and beam keep running. See "A RunControl that stops answering" in docs/operator-screen.md.')
+    raise SystemExit(0)
 if action=='fault':
     from msensor import fault as fault_mod
     from session_setup.command_history import append
@@ -253,8 +279,15 @@ if action in RUN_INTENTS:
     intent,ident=RUN_INTENTS[action]
     request={'id':args.id if args.id is not None else ident,'intent':intent}
     with socket.socket(socket.AF_UNIX) as s:
-        s.settimeout(5);s.connect(str(root/'control.sock'))
-        s.sendall((json.dumps(request,separators=(',',':'))+'\n').encode())
-        response=json.loads(s.recv(4096))
+        s.settimeout(5)
+        try:s.connect(str(root/'control.sock'))
+        except OSError:
+            print(f'request not sent: RunControl does not accept requests ({root/"control.sock"} is missing or refuses the connection)',file=sys.stderr);raise SystemExit(1)
+        try:
+            s.sendall((json.dumps(request,separators=(',',':'))+'\n').encode())
+            response=json.loads(s.recv(4096))
+        except (OSError,ValueError):
+            # A RunControl that does not run still has the request queued on its socket.
+            print(f'RunControl did not answer within 5 s. The {action} request (id {request["id"]}) was sent and may still be applied if RunControl continues; check the status file.',file=sys.stderr);raise SystemExit(1)
     print(json.dumps(response))
     raise SystemExit(0 if response.get('accepted') else 1)

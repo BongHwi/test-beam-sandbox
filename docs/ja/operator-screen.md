@@ -14,7 +14,7 @@
 
 RunControl では `S` で現在の run を停止して次の設定に進み、`R` で現在の設定を繰り返し、`T` で一連の処理を終了し、終了後に `Q` で画面を閉じます。公開 RunControl のキーをそのまま使います。
 
-画面が状態の行を描き直す瞬間にキーを押すと、公開 RunControl が完全に止まることがあります。画面が変わらなくなり、状態ファイルと raw ファイルも書かれなくなり、状態ファイルの `updated_monotonic_ns` が増えず、制御 socket への要求に応答がなくなります。その場合は `docker rm -f public-session` でセッションを削除し、起動し直します。`scripts/session_control.sh public-session stop`、`repeat`、`terminate` のコマンドは画面を経由しないため、この影響を受けません。
+画面が状態の行を描き直す瞬間にキーを押すと、公開 RunControl が完全に止まることがあります。画面が変わらなくなり、状態ファイルと raw ファイルも書かれなくなり、状態ファイルの `updated_monotonic_ns` が増えず、制御 socket への要求に応答がなくなります。その場合は `docker rm -f public-session` でセッションを削除し、起動し直します。`scripts/session_control.sh public-session stop`、`repeat`、`terminate` のコマンドは画面を経由しないため、この影響を受けません。練習用には、`rc-freeze` で RunControl が応答しない状態を必要なときに作れます。[応答しなくなった RunControl](#応答しなくなった-runcontrol) を参照してください。
 
 
 nestDAQ セッションでは `NESTDAQ:runners` に接続します。七つのウィンドウは `redis`、`webctl`、`slowdash`、`runners`、`sources`、`sink`、`dqm` です。[nestDAQ モード](nestdaq.md)を参照してください。
@@ -23,7 +23,7 @@ nestDAQ セッションでは `NESTDAQ:runners` に接続します。七つの�
 
 別のターミナルで `scripts/session_control.sh public-session on`、`off`、`beam-status`を使います。各コマンドは直近の変更五件を UTC の時刻とともに表示し、コンテナー内の全履歴のパスを示します。`on` または `off` が受け付けられてビームの状態が変わった場合、一覧の最後の行がその変更です。プログラム用の応答には `--json` を付けます。ビームは run の切り替えに関係なく維持されます。
 
-`scripts/session_control.sh public-session stop`、`repeat`、`terminate` は RunControl の要求 `stop_next`、`repeat`、`terminate` を送ります。画面で `S`、`R`、`T` を押すのと同じです。各コマンドは RunControl の JSON 応答を表示し、要求が受け付けられると終了コード 0、そうでなければ 1 で終わります。`--id ID` は要求の id を決め、応答と `/tmp/session-run/status.json` の `last_intent` にその id がそのまま現れます。指定しない場合の id は `operator-stop`、`operator-repeat`、`operator-terminate` です。id は英字、数字、`.`、`-`、`_` からなる 1–64 文字です。それ以外の id は送らず、終了コード 2 で終わります。同じ `--id ID` を `on` と `off` にも使えます。
+`scripts/session_control.sh public-session stop`、`repeat`、`terminate` は RunControl の要求 `stop_next`、`repeat`、`terminate` を送ります。画面で `S`、`R`、`T` を押すのと同じです。各コマンドは RunControl の JSON 応答を表示し、要求が受け付けられると終了コード 0、そうでなければ 1 で終わります。RunControl が 5 秒以内に応答しないときも 1 です。`--id ID` は要求の id を決め、応答と `/tmp/session-run/status.json` の `last_intent` にその id がそのまま現れます。指定しない場合の id は `operator-stop`、`operator-repeat`、`operator-terminate` です。id は英字、数字、`.`、`-`、`_` からなる 1–64 文字です。それ以外の id は送らず、終了コード 2 で終わります。同じ `--id ID` を `on` と `off` にも使えます。
 
 `scripts/analyze_session.sh public-session`で現在の run のその時点までを解析します。繰り返すと後のデータを解析でき、`--run NUMBER`を付けると終了した run を選べます。結果はコンテナー内の別々のディレクトリに保存されます。コマンド出力の最後に、公開解析がログに書いた値をそのまま表示します。スナップショットの完全なイベント数、最後のイベント進行行、トラックの行、DUT ごとの `Total efficiency of detector ...` の行です。解析後に一時的な raw のコピーは削除し、`snapshot.json` と結果は残します。`scripts/analyze_session.sh public-session --list` は raw ファイルの run 番号を古い順に表示します。run の開始時には `log` ウィンドウにも run 番号が表示されます。解析中も収集は続きます。制限と復旧方法は[セッションソースとデバイス喪失](session-core.md)を参照してください。
 
@@ -97,6 +97,28 @@ scripts/session_control.sh public-session end-producer ALPIDE_plane_2
 コマンドは RunControl 画面に表示される producer 名を受け取り、操作を `command-history.jsonl` に記録します。その後 RunControl は producer が切断されたことを示します。
 
 ある試験では残りの producer と collector は続き、`stop` 要求は受け付けられましたが、完了しませんでした。終了した producer は pane で再起動すると再接続しましたが、`UNINIT` のままで次の run には参加しませんでした。すべてのデバイスを再び使うには、`docker cp` で出力を保存し、新しいセッションを開始します。
+
+## 応答しなくなった RunControl
+
+`rc-freeze` は、producer、collector、session source、ビームをそのままに、セッションの RunControl プロセスを指定した時間だけ止めます。応答しなくなった RunControl と同じです。上で説明したキー入力による停止状態に近い状態を、必要なときに作れます:
+
+```sh
+# RunControl を 600 秒間止めます。その後は自動で再開します。
+scripts/session_control.sh public-session rc-freeze 600 --id practice-rc-freeze
+
+# 早めに再開させます。
+scripts/session_control.sh public-session rc-freeze cancel
+```
+
+コマンドは RunControl プロセスに `SIGSTOP` を送ります。コンテナ内のタイマーが `SECONDS` 後に `SIGCONT` を送り、`cancel` はすぐに送ります。`SECONDS` は 0 より大きく 1800 以下なので、忘れられた freeze も自動で終わります。ほかのプロセスには信号を送らず、producer にも知らせません。
+
+freeze の間、RunControl 画面は変わらず、`status.json` も書かれなくなります。`seq` と `updated_monotonic_ns` が止まり、ファイルは最後の `rc_state`、数、メッセージを持つ有効な JSON のまま残ります。これらは 0 ではなく古い値です。`stop`、`repeat`、`terminate` の要求には応答がありません。コマンドは 5 秒待った後、`RunControl did not answer within 5 s` というメッセージとともに `1` で終わります。要求はすでに送られているので、RunControl が再開すると適用されます。`stall` のように状態ファイルを読むほかのコマンドも、古い状態を見ることになります。
+
+producer は event を RunControl を通さず collector に直接送るので、freeze の間も collector は event を組み立て続け、run の raw ファイルは大きくなり続けます。キー入力の場合と違い、run は止まりません。RunControl は止まっている間、指定した event 数で run を終えられません。再開すると数が現在の値に跳び、RunControl は次の確認で run を止めるので、run は指定した event 数より多くの event を含みます。session source は run の終わりにだけ collector の進行を待つので、freeze に引き止められません。freeze、および run の終わりをまたぐ freeze は、公開イメージで最初から最後まで実行していません。
+
+コマンドは、RunControl を止めたか再開させたときに `0`、そうでないとき（RunControl が実行中でない、すでに freeze 中、解除するものがない）に `1`、不正な引数に `2` を返します。コマンドは信号を送る前に、`command-history.jsonl` に種類 `rc_freeze`、秒数、プロセス id `pid`、状態ファイルの `rc_state`、id（`--id` がなければ `operator-rc-freeze`）を 1 行で残します。`cancel` は freeze の id で種類 `rc_freeze_cancel` の行を残します。終わりは `/tmp/session-run/rc-freeze/state.json` に記録されます（`state` `ended`、`reason` `elapsed` または `cancelled`、`resumed`）。
+
+RunControl プロセスを止める代わりに終了させる機能は設けていません。公開 EUDAQ の producer と collector は RunControl との接続が閉じると終了するので、残るデバイスがなくなります。
 
 ## run 内の時間制の停滞
 
