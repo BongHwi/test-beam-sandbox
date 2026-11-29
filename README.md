@@ -44,7 +44,7 @@ The [walkthrough](docs/walkthrough.md) goes on from here: ending the session, th
 - [Walkthrough](docs/walkthrough.md): a session step by step in the terminal (EUDAQ and nestDAQ) and in the browser.
 - [DAQ modes](docs/daq-modes.md): the EUDAQ and nestDAQ modes compared, and the sandbox next to a real test beam.
 - [Reference](docs/reference.md): what is running, the scripts, how the parts work together and the repository layout.
-- [Operator screen](docs/operator-screen.md): windows and keys, beam and run commands, practice faults (stall, throttle, configure failure, frozen RunControl), QA output and result files.
+- [Operator screen](docs/operator-screen.md): windows and keys, beam and run commands, practice faults (stall, throttle, repeated errors, configure failure, frozen RunControl), QA output and result files.
 - [Setup file](docs/setup-file.md): devices, settings, run length, beam and `scripts/setup_session.sh`.
 - [nestDAQ mode](docs/nestdaq.md): sessions that read the msensors with nestDAQ: setups, the optional trigger board, runs, screens, data, the frame builder and limits.
 - [Alignment](docs/alignment.md): why and how the device positions are found.

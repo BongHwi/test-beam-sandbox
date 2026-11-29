@@ -44,7 +44,7 @@ scripts/analyze_session.sh public-session
 - [ウォークスルー](docs/ja/walkthrough.md): ターミナル（EUDAQ、nestDAQ）とブラウザでセッションを手順どおりに進めます。
 - [DAQ モード](docs/ja/daq-modes.md): EUDAQ モードと nestDAQ モードの比較、サンドボックスと実際のテストビームの対応。
 - [リファレンス](docs/ja/reference.md): 動いているもの、スクリプト、各部分の連携とリポジトリの構成。
-- [操作画面](docs/ja/operator-screen.md): ウィンドウとキー、ビームと run のコマンド、練習用の故障（停滞、throttle、configure の失敗、止まった RunControl）、QA の出力と結果ファイル。
+- [操作画面](docs/ja/operator-screen.md): ウィンドウとキー、ビームと run のコマンド、練習用の故障（停滞、throttle、繰り返されるエラー、configure の失敗、止まった RunControl）、QA の出力と結果ファイル。
 - [セットアップファイル](docs/ja/setup-file.md): デバイス、設定、run の長さ、ビームと `scripts/setup_session.sh`。
 - [nestDAQ モード](docs/ja/nestdaq.md): nestDAQ で msensor を読むセッションのセットアップ、trigger ボード（任意）、run、画面、データ、frame builder、制約。
 - [アライメント](docs/ja/alignment.md): デバイスの位置をなぜ、どう求めるか。

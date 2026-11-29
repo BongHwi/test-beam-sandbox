@@ -16,10 +16,12 @@ import sys
 
 root=Path('/tmp/session-run')
 parser=argparse.ArgumentParser(description=__doc__)
-parser.add_argument('action',choices=('status','on','off','beam-status','stop','repeat','terminate','set','settings','end-producer','stall','throttle','fault','rc-freeze'))
+parser.add_argument('action',choices=('status','on','off','beam-status','stop','repeat','terminate','set','settings','end-producer','stall','throttle','error_flood','fault','rc-freeze'))
 parser.add_argument('rest',nargs='*')
 parser.add_argument('--json',action='store_true',help='emit the existing machine-readable beam response')
-parser.add_argument('--message',help='message of an error fault (at most 200 characters)')
+parser.add_argument('--message',help='message of an error fault or an error flood (at most 200 characters)')
+parser.add_argument('--rate',type=float,help='lines per second of an error flood')
+parser.add_argument('--level',choices=('error','warn'),help='log level of an error flood (default error)')
 parser.add_argument('--factor',type=float,help='rate factor of a throttle, above 0 and below 1')
 parser.add_argument('--id',help='id of an on, off, stop, repeat or terminate request (letters, digits, ., -, _; at most 64)')
 args=parser.parse_intermixed_args();action=args.action
@@ -32,10 +34,12 @@ if (root/'rc-freeze'/'state.json').is_file():
     except OSError:pass
 # Run requests of the RunControl control socket, with the id each one carries by default.
 RUN_INTENTS={'stop':('stop_next','operator-stop'),'repeat':('repeat','operator-repeat'),'terminate':('terminate','operator-terminate')}
-if args.id is not None and action not in (*RUN_INTENTS, 'on', 'off', 'set', 'end-producer', 'stall', 'throttle', 'fault', 'rc-freeze'):
-    print('--id applies only to on, off, stop, repeat, terminate, set, end-producer, stall, throttle, fault and rc-freeze',file=sys.stderr);raise SystemExit(2)
-if args.message is not None and action != 'fault':
-    print('--message applies only to fault',file=sys.stderr);raise SystemExit(2)
+if args.id is not None and action not in (*RUN_INTENTS, 'on', 'off', 'set', 'end-producer', 'stall', 'throttle', 'error_flood', 'fault', 'rc-freeze'):
+    print('--id applies only to on, off, stop, repeat, terminate, set, end-producer, stall, throttle, error_flood, fault and rc-freeze',file=sys.stderr);raise SystemExit(2)
+if args.message is not None and action not in ('fault','error_flood'):
+    print('--message applies only to fault and error_flood',file=sys.stderr);raise SystemExit(2)
+if (args.rate is not None or args.level is not None) and action != 'error_flood':
+    print('--rate and --level apply only to error_flood',file=sys.stderr);raise SystemExit(2)
 if args.factor is not None and action != 'throttle':
     print('--factor applies only to throttle',file=sys.stderr);raise SystemExit(2)
 if args.id is not None and not re.fullmatch(r'[A-Za-z0-9._-]{1,64}',args.id):
@@ -206,6 +210,45 @@ if action=='rc-freeze':
     if record is None:print('request not sent: '+reason,file=sys.stderr);raise SystemExit(1)
     print(f'RunControl (process {record["pid"]}) frozen for {length} s; it continues by itself afterwards, or with: rc-freeze cancel.')
     print('Nothing else is signalled: producers, collector, session source and beam keep running. See "A RunControl that stops answering" in docs/operator-screen.md.')
+if action=='error_flood':
+    from msensor import flood as flood_mod
+    from session_setup.command_history import append
+    usage='usage: error_flood PRODUCER [--message TEXT] [--rate N] [--level error|warn] SECONDS | error_flood PRODUCER cancel'
+    if args.json or len(args.rest)!=2: parser.error(usage)
+    producer,length=args.rest
+    if length=='cancel':
+        if args.message is not None or args.rate is not None or args.level is not None: parser.error(usage)
+        seconds=0.0;rate=level=message=None
+    else:
+        try:seconds=float(length)
+        except ValueError:parser.error(usage)
+        rate=flood_mod.DEFAULT_RATE if args.rate is None else args.rate
+        level=args.level or 'error'
+        message=flood_mod.DEFAULT_MESSAGE if args.message is None else args.message
+        reason=flood_mod.check(seconds,rate,level,message)
+        if reason: print('request not sent: '+reason,file=sys.stderr);raise SystemExit(2)
+    cfg=configparser.ConfigParser(interpolation=None);cfg.read(root/'init.ini')
+    msensors=[x.strip() for key in ('dataproducers','moreproducers') for x in cfg.get('RunControl',key,fallback='').split(',') if x.strip().startswith('MSENSOR_')]
+    if producer not in msensors:
+        print(f"unknown or unsupported producer: {producer}; msensor producers of this session: "+(', '.join(msensors) or 'none'),file=sys.stderr);raise SystemExit(2)
+    run=running_paced([producer])
+    folder=flood_mod.directory(root)
+    previous=previous_state(folder,producer,run)
+    if seconds>0 and previous.get('state')=='active':
+        print(f'request not sent: {producer} is already reporting errors (id {previous.get("id")}); cancel it first',file=sys.stderr);raise SystemExit(1)
+    ident=args.id or ('operator-error-flood' if seconds>0 else 'operator-error-flood-cancel')
+    answer=flood_mod.submit(root,producer,seconds,rate,level,message,run,ident)
+    if answer is None:
+        print(f'{producer} did not answer within 5 s; no error flood started. The producer may be an older build or not running.',file=sys.stderr);raise SystemExit(1)
+    if seconds==0:
+        if answer.get('state')=='ended':
+            print(f'Error flood of {producer} cancelled after {answer.get("lines",0)} lines; its status message stays until the end of the run.');raise SystemExit(0)
+        print(f'Nothing to cancel for {producer}: {answer.get("reason","no error flood in progress")}');raise SystemExit(1)
+    if answer.get('state')!='active':
+        print(f'Error flood of {producer} not started: {answer.get("reason","rejected")}',file=sys.stderr);raise SystemExit(1)
+    append(root,'error_flood',ident,producer=producer,run=run,seconds=seconds,rate=rate,level=level,message=message,started_monotonic_ns=answer.get('started_monotonic_ns'))
+    kind='an error' if level=='error' else 'a warning'
+    print(f'{producer} reports "{message}" as {kind} line {rate:g} times per second for {length} s in run {run}; it stays RUNNING and keeps sending its events.')
     raise SystemExit(0)
 if action=='fault':
     from msensor import fault as fault_mod

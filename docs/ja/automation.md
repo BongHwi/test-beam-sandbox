@@ -46,8 +46,8 @@ docker rm -f public-session
 ## 設定と producer
 
 - `scripts/session_control.sh NAME settings --json` は `format`、`next`、`current` を返します。それぞれ run とデバイスを含み、`current` は `run_number` と `file` を持つか `null` です。`--setup` で開始したセッションでは、`next` と `current` に `rate_hz` を含む `beam` があります。
-- `set`、`end-producer`、`stall`、`throttle`、`fault`、`rc-freeze` は成功時に `0`、不正な値、存在しないプロセス、開始しなかった停滞や throttle、仕掛けられなかったか解除できなかった fault、止められなかったか再開できなかった RunControl に `1`、不正な引数や不明な項目に `2` を返します。
-- `command-history.jsonl` は `format`、`seq`、`utc`、`monotonic_ns`、`kind`、`id` と、変更した `section`、`item`、`value`、`previous` または `producer`、`pid`、`signal`、`ended` を含みます。`stall`、`throttle`、`fault`、`fault_cancel`、`rc_freeze`、`rc_freeze_cancel` のフィールドは[オペレーター画面の説明](operator-screen.md)にあります。ビーム rate の `set` は `section` が `beam` です。
+- `set`、`end-producer`、`stall`、`throttle`、`error_flood`、`fault`、`rc-freeze` は成功時に `0`、不正な値、存在しないプロセス、開始しなかった停滞・throttle・error flood、仕掛けられなかったか解除できなかった fault、止められなかったか再開できなかった RunControl に `1`、不正な引数や不明な項目に `2` を返します。
+- `command-history.jsonl` は `format`、`seq`、`utc`、`monotonic_ns`、`kind`、`id` と、変更した `section`、`item`、`value`、`previous` または `producer`、`pid`、`signal`、`ended` を含みます。`stall`、`throttle`、`error_flood`、`fault`、`fault_cancel`、`rc_freeze`、`rc_freeze_cancel` のフィールドは[オペレーター画面の説明](operator-screen.md)にあります。ビーム rate の `set` は `section` が `beam` です。
 - `run<number>.conf` はその run 用に読み込まれた設定を保存します。
 - QA の `settings_changed` はセットアップファイルとの差で、同じなら空のリスト、利用できない場合は `null` です。
 
