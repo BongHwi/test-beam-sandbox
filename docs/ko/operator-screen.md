@@ -110,9 +110,9 @@ scripts/session_control.sh public-session rc-freeze 600 --id practice-rc-freeze
 scripts/session_control.sh public-session rc-freeze cancel
 ```
 
-명령은 RunControl 프로세스에 `SIGSTOP`을 보냅니다. launcher는 RunControl을 job control이 없는 셸을 통해 시작하므로, 멈춘 동안에도 RunControl은 `rc` 창의 foreground job으로 남습니다. 컨테이너 안의 타이머가 `SECONDS` 뒤에 `SIGCONT`를 보내며, `cancel`은 바로 보냅니다. `SECONDS`는 0보다 크고 1800 이하라서, 해제를 잊은 freeze도 저절로 끝납니다. 다른 프로세스에는 신호를 보내지 않으며, producer에게도 알리지 않습니다.
+명령은 RunControl 프로세스에 `SIGSTOP`을 보냅니다. launcher는 RunControl을 job control이 없는 셸을 통해 시작하므로, 멈춘 동안에도 RunControl은 `rc` 창의 foreground job으로 남습니다. 컨테이너 안의 타이머가 `SECONDS` 뒤에 `SIGCONT`를 보내며, `cancel`은 바로 보냅니다. `SECONDS`는 0보다 크고 1800 이하라서, 해제를 잊은 freeze도 저절로 끝납니다. 타이머는 신호보다 먼저 시작되며, 타이머가 일찍 끝나 버리면 `SECONDS`가 지난 뒤의 첫 `session_control.sh` 명령이 RunControl을 다시 움직이게 합니다. 다른 프로세스에는 신호를 보내지 않으며, producer에게도 알리지 않습니다.
 
-freeze 동안 RunControl 화면은 바뀌지 않고 `status.json`도 더 이상 쓰이지 않습니다. `seq`와 `updated_monotonic_ns`가 멈추며, 파일은 마지막 `rc_state`, 카운트, 메시지를 담은 유효한 JSON으로 남습니다. 이 값들은 0이 아니라 오래된 값입니다. `stop`, `repeat`, `terminate` 요청에는 응답이 없습니다. 명령은 5초를 기다린 뒤 `RunControl did not answer within 5 s` 메시지와 함께 `1`로 끝납니다. 요청은 이미 보내져 제어 socket에서 기다립니다. RunControl이 다시 움직이면 기다리던 요청을 정해지지 않은 순서로, 방금 도착한 것처럼 처리하므로, 그때 적용되거나 거절될 수 있습니다. `stall`처럼 상태 파일을 읽는 다른 명령도 오래된 상태를 보게 됩니다.
+freeze 동안 RunControl 화면은 바뀌지 않고 `status.json`도 더 이상 쓰이지 않습니다. `seq`와 `updated_monotonic_ns`가 멈추며, 파일은 마지막 `rc_state`, 카운트, 메시지를 담은 유효한 JSON으로 남습니다. 이 값들은 0이 아니라 오래된 값입니다. `stop`, `repeat`, `terminate` 요청에는 응답이 없습니다. 명령은 5초를 기다린 뒤 `RunControl did not answer within 5 s` 메시지와 함께 `1`로 끝납니다. 요청은 이미 보내져 제어 socket에서 기다립니다. RunControl이 다시 움직이면 기다리던 요청을 정해지지 않은 순서로, 방금 도착한 것처럼 처리하므로, 그때 적용되거나 거절될 수 있습니다. socket에는 기다리는 요청이 9개쯤까지 쌓이며, 그 뒤의 요청은 보내지 않고 `RunControl is not taking connections` 메시지와 함께 `1`로 끝납니다. `stall`처럼 상태 파일을 읽는 다른 명령도 오래된 상태를 보게 됩니다.
 
 producer는 event를 RunControl을 거치지 않고 collector에 바로 보내므로, freeze 동안에도 collector는 event를 계속 만들고 run의 raw 파일은 계속 커집니다. 키 입력 때와 달리 run이 멈추지는 않습니다. RunControl은 멈춘 동안 정해진 event 수에서 run을 끝낼 수 없습니다. 다시 움직이면 카운트가 현재 값으로 한 번에 올라가고, RunControl은 다음 확인 때 run을 멈추므로 run은 정해진 event 수보다 많은 event를 담습니다. session source는 run이 끝날 때만 collector 진행을 기다리므로 run 도중의 freeze로는 막히지 않습니다. run이 끝나는 중에 freeze하면 RunControl이 다시 움직일 때까지 run의 끝이 늦어집니다. freeze, 그리고 run의 끝에 걸친 freeze는 공개 이미지에서 처음부터 끝까지 실행해 보지 않았습니다.
 

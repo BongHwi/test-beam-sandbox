@@ -25,6 +25,11 @@ parser.add_argument('--id',help='id of an on, off, stop, repeat or terminate req
 args=parser.parse_intermixed_args();action=args.action
 if (root/'daq-mode').is_file() and (root/'daq-mode').read_text().strip() == 'nestdaq' and action not in ('on','off','beam-status'):
     print('error: this command is for the EUDAQ mode; in the nestDAQ mode use: scripts/session_control.sh NAME nestdaq start|stop|status [--json]',file=sys.stderr);raise SystemExit(2)
+# A freeze whose timer died ends at the next command once its time is over.
+if (root/'rc-freeze'/'state.json').is_file():
+    from session_setup import rc_freeze as _rc_freeze
+    try:_rc_freeze.expire(root)
+    except OSError:pass
 # Run requests of the RunControl control socket, with the id each one carries by default.
 RUN_INTENTS={'stop':('stop_next','operator-stop'),'repeat':('repeat','operator-repeat'),'terminate':('terminate','operator-terminate')}
 if args.id is not None and action not in (*RUN_INTENTS, 'on', 'off', 'set', 'end-producer', 'stall', 'throttle', 'fault', 'rc-freeze'):
@@ -281,9 +286,9 @@ if action in RUN_INTENTS:
     with socket.socket(socket.AF_UNIX) as s:
         s.settimeout(5)
         try:s.connect(str(root/'control.sock'))
-        except socket.timeout:
-            # The queue of the socket is full: RunControl has not taken the earlier requests.
-            print(f'request not sent: RunControl did not take the connection within 5 s; earlier requests are still waiting for it',file=sys.stderr);raise SystemExit(1)
+        except (socket.timeout,BlockingIOError):
+            # The queue of the socket (8 connections) is full: RunControl has not taken the earlier requests.
+            print('request not sent: RunControl is not taking connections; earlier requests are still waiting for it',file=sys.stderr);raise SystemExit(1)
         except OSError:
             print(f'request not sent: RunControl does not accept requests ({root/"control.sock"} is missing or refuses the connection)',file=sys.stderr);raise SystemExit(1)
         try:

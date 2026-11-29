@@ -121,6 +121,16 @@ def freeze(root, seconds, ident, before_signal):
         now = time.monotonic_ns()
         record = {'format': 1, 'id': ident, 'pid': pid, 'starttime': starttime, 'seconds': seconds,
                   'started_monotonic_ns': now, 'until_monotonic_ns': now + int(seconds * 1e9), 'state': 'active'}
+        # The timer starts first, so no freeze is left without one; it waits for this lock and
+        # outlives this command: its own session, no terminal, no pipes.
+        try:
+            timer = subprocess.Popen([sys.executable, '-m', 'session_setup.rc_freeze', str(root), ident],
+                                     stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                                     start_new_session=True, close_fds=True)
+        except OSError as exc:
+            return None, f'the timer could not be started ({exc})'
+        record['timer_pid'] = timer.pid
+        record['timer_starttime'] = (_stat(timer.pid) or (None, None))[1]
         before_signal(record)
         locked.write(record)
         try:
@@ -129,18 +139,6 @@ def freeze(root, seconds, ident, before_signal):
             record.update(state='ended', reason='not_running', resumed=False, ended_monotonic_ns=time.monotonic_ns())
             locked.write(record)
             return None, 'RunControl ended before it could be frozen'
-        # The timer outlives this command: its own session, no terminal, no pipes.
-        try:
-            timer = subprocess.Popen([sys.executable, '-m', 'session_setup.rc_freeze', str(root), ident],
-                                     stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
-                                     start_new_session=True, close_fds=True)
-        except OSError as exc:
-            record.update(state='ended', reason='timer_failed', resumed=_resume(record), ended_monotonic_ns=time.monotonic_ns())
-            locked.write(record)
-            return None, f'the timer could not be started ({exc}); RunControl was continued at once'
-        record['timer_pid'] = timer.pid
-        record['timer_starttime'] = (_stat(timer.pid) or (None, None))[1]
-        locked.write(record)
     return record, None
 
 
@@ -160,6 +158,18 @@ def end(root, reason, ident=None, **extra):
         except ProcessLookupError:
             pass
     return record
+
+
+def expire(root):
+    """End a freeze whose time is over although its timer did not end it (the timer died)."""
+    state = directory(root) / 'state.json'
+    try:
+        record = json.loads(state.read_text())
+    except (OSError, ValueError):
+        return None
+    if record.get('state') == 'active' and time.monotonic_ns() >= record.get('until_monotonic_ns', 0):
+        return end(root, 'elapsed', record.get('id'))
+    return None
 
 
 def _timer(root, ident):

@@ -110,9 +110,9 @@ scripts/session_control.sh public-session rc-freeze 600 --id practice-rc-freeze
 scripts/session_control.sh public-session rc-freeze cancel
 ```
 
-コマンドは RunControl プロセスに `SIGSTOP` を送ります。launcher は RunControl をジョブ制御のないシェルを通して起動するので、止まっている間も RunControl は `rc` ウィンドウのフォアグラウンドジョブのままです。コンテナー内のタイマーが `SECONDS` 後に `SIGCONT` を送り、`cancel` はすぐに送ります。`SECONDS` は 0 より大きく 1800 以下なので、解除を忘れた freeze も自動で終わります。ほかのプロセスには信号を送らず、producer にも知らせません。
+コマンドは RunControl プロセスに `SIGSTOP` を送ります。launcher は RunControl をジョブ制御のないシェルを通して起動するので、止まっている間も RunControl は `rc` ウィンドウのフォアグラウンドジョブのままです。コンテナー内のタイマーが `SECONDS` 後に `SIGCONT` を送り、`cancel` はすぐに送ります。`SECONDS` は 0 より大きく 1800 以下なので、解除を忘れた freeze も自動で終わります。タイマーは信号より先に起動され、タイマーが途中で終わってしまった場合は、`SECONDS` を過ぎた後の最初の `session_control.sh` コマンドが RunControl を再開させます。ほかのプロセスには信号を送らず、producer にも知らせません。
 
-freeze の間、RunControl 画面は変わらず、`status.json` も書かれなくなります。`seq` と `updated_monotonic_ns` が止まり、ファイルは最後の `rc_state`、カウント、メッセージを持つ有効な JSON のまま残ります。これらは 0 ではなく古い値です。`stop`、`repeat`、`terminate` の要求には応答がありません。コマンドは 5 秒待った後、`RunControl did not answer within 5 s` というメッセージとともに `1` で終わります。要求はすでに送られ、制御 socket で待っています。RunControl が再開すると、待っていた要求を決まった順ではなく、いま届いたかのように処理するので、そのときに適用されることも拒否されることもあります。`stall` のように状態ファイルを読むほかのコマンドも、古い状態を見ることになります。
+freeze の間、RunControl 画面は変わらず、`status.json` も書かれなくなります。`seq` と `updated_monotonic_ns` が止まり、ファイルは最後の `rc_state`、カウント、メッセージを持つ有効な JSON のまま残ります。これらは 0 ではなく古い値です。`stop`、`repeat`、`terminate` の要求には応答がありません。コマンドは 5 秒待った後、`RunControl did not answer within 5 s` というメッセージとともに `1` で終わります。要求はすでに送られ、制御 socket で待っています。RunControl が再開すると、待っていた要求を決まった順ではなく、いま届いたかのように処理するので、そのときに適用されることも拒否されることもあります。socket に待てる要求は 9 個程度までで、それ以降の要求は送られず、`RunControl is not taking connections` というメッセージとともに `1` で終わります。`stall` のように状態ファイルを読むほかのコマンドも、古い状態を見ることになります。
 
 producer は event を RunControl を通さず collector に直接送るので、freeze の間も collector は event を組み立て続け、run の raw ファイルは大きくなり続けます。キー入力の場合と違い、run は止まりません。RunControl は止まっている間、指定した event 数で run を終えられません。再開するとカウントが現在の値まで一気に進み、RunControl は次の確認で run を止めるので、run は指定した event 数より多くの event を含みます。session source は run の終わりにだけ collector の進行を待つので、run の途中の freeze で止まることはありません。run の終了中に freeze すると、RunControl が再開するまで run の終了が遅れます。freeze、および run の終わりをまたぐ freeze は、公開イメージで最初から最後まで実行していません。
 
