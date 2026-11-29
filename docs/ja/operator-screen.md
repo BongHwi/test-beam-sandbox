@@ -159,7 +159,7 @@ scripts/session_control.sh public-session error_flood MSENSOR_0 cancel
 
 繰り返すたびに、producer 名で始まる `ERROR` レベル（`--level warn` なら `WARN`）の行が `log` ウィンドウと `EUDAQLog*.log` に出ます。同じ文言がその producer の状態メッセージにもなり、RunControl 画面の producer の行と `status.json` の `connections[].message` に表示されます。このとき `connected` は true、`state` は `RUNNING` です。メッセージは次の状態更新で RunControl に届くので、コマンドから数秒遅れて表示されることがあります。その producer の data event 数、`run.events`、`rc_state` は影響を受けず、ほかの producer もそのままです。公開 RunControl は `ERROR` 状態の producer にだけ反応し、メッセージやログ行には反応しません。
 
-時間切れや `cancel` で終わった後も、実際のデバイスの最後のメッセージと同じように、状態メッセージは残ります。run の終わりに公開 producer 基盤が `Stopped` に置き換え、次の run は `Started` で始まります。flood は stop 要求や run の終了でも終了し、次の run には持ち越されません。
+時間切れや `cancel` で終わった後も、実際のデバイスの最後のメッセージと同じように、状態メッセージは残ります。run の終わりに公開 producer 基盤が `Stopped` に置き換え、次の run は `Started` で始まります。ソースが終わると msensor が状態メッセージとして `source_finished` を報告する有限の例では、その run の残りの間、flood の文言がその代わりになります。`wait_session.sh ready` はそれでもソースの終わりを検知します。flood は stop 要求や run の終了でも終了し、次の run には持ち越されません。
 
 `SECONDS` は 0 より大きく 7200 以下です。`--rate` は 1 秒あたりの行数で、0.1 から 10 までです（既定 0.5）。`--message` は 1 行で 1〜200 文字です（既定 `read error, retrying`）。`--level` は `error`（既定）または `warn` です。指定する producer は、実行中の run で接続されており `RUNNING` 状態の msensor（`MSENSOR_N`）でなければならず、1 つのコマンドに 1 台です。error flood は同じ producer の停滞や throttle とは独立に動きます。1 時間の flood は公開イメージで最初から最後まで実行していません。
 

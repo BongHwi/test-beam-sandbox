@@ -159,7 +159,7 @@ scripts/session_control.sh public-session error_flood MSENSOR_0 cancel
 
 되풀이할 때마다 producer 이름으로 시작하는 `ERROR` 수준(`--level warn`이면 `WARN`)의 줄이 `log` 창과 `EUDAQLog*.log`에 남습니다. 같은 문구가 그 producer의 상태 메시지로도 쓰여, RunControl 화면의 producer 줄과 `status.json`의 `connections[].message`에 나옵니다. 이때 `connected`는 true, `state`는 `RUNNING`입니다. 메시지는 다음 상태 갱신 때 RunControl에 전해지므로 명령 뒤 몇 초 늦게 보일 수 있습니다. 그 producer의 data event 수, `run.events`, `rc_state`는 영향을 받지 않으며, 다른 producer도 그대로입니다. 공개 RunControl은 `ERROR` 상태인 producer에만 반응하고, 메시지나 로그 줄에는 반응하지 않습니다.
 
-시간이 다 되거나 `cancel`로 끝난 뒤에도, 실제 장치의 마지막 메시지처럼 상태 메시지는 남아 있습니다. run이 끝날 때 공개 producer 기반이 `Stopped`로 바꾸며, 다음 run은 `Started`로 시작합니다. flood는 stop 요청이나 run 종료로도 끝나며, 다음 run으로 넘어가지 않습니다.
+시간이 다 되거나 `cancel`로 끝난 뒤에도, 실제 장치의 마지막 메시지처럼 상태 메시지는 남아 있습니다. run이 끝날 때 공개 producer 기반이 `Stopped`로 바꾸며, 다음 run은 `Started`로 시작합니다. 소스가 끝나면 msensor가 상태 메시지로 `source_finished`를 보고하는 유한 예제에서는, 그 run의 나머지 동안 flood 문구가 그 자리를 대신합니다. `wait_session.sh ready`는 그래도 소스의 끝을 알아챕니다. flood는 stop 요청이나 run 종료로도 끝나며, 다음 run으로 넘어가지 않습니다.
 
 `SECONDS`는 0보다 크고 7200 이하입니다. `--rate`는 초당 줄 수로 0.1부터 10까지입니다(기본 0.5). `--message`는 한 줄로 1~200자입니다(기본 `read error, retrying`). `--level`은 `error`(기본) 또는 `warn`입니다. 지정한 producer는 실행 중인 run에서 연결되어 있고 `RUNNING` 상태인 msensor(`MSENSOR_N`)여야 하며, 명령 하나에 producer 하나입니다. error flood는 같은 producer의 정체나 throttle과는 따로 움직입니다. 한 시간짜리 flood는 공개 이미지에서 처음부터 끝까지 실행해 보지 않았습니다.
 
