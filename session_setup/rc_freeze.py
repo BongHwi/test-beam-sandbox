@@ -40,19 +40,24 @@ def _stat(pid):
 
 
 def find(root):
-    """Process ids of the RunControl of this session (the one writing its status file)."""
+    """(pid, start time) of each RunControl of this session (the one writing its status file)."""
     status = str(Path(root) / 'status.json')
     found = []
     for proc in Path('/proc').iterdir():
         if not proc.name.isdigit() or int(proc.name) == os.getpid():
             continue
+        pid = int(proc.name)
+        before = _stat(pid)
         try:
             cmd = (proc / 'cmdline').read_bytes().decode(errors='replace').split('\0')
         except OSError:
             continue
+        # The start time read around the command line makes sure both belong to one process.
+        if before is None or _stat(pid) != before:
+            continue
         if any(os.path.basename(c) == 'ITS3RunControl.py' for c in cmd) and \
                 any(cmd[i] == '--status-file' and cmd[i + 1] == status for i in range(len(cmd) - 1)):
-            found.append(int(proc.name))
+            found.append((pid, before[1]))
     return found
 
 
@@ -98,21 +103,23 @@ def freeze(root, seconds, ident, before_signal):
     """Freeze RunControl; returns (record, None) or (None, reason).
 
     before_signal(record) is called after every check and before SIGSTOP."""
-    pids = find(root)
-    if not pids:
-        return None, 'RunControl is not running'
-    if len(pids) > 1:
-        return None, 'more than one RunControl process: ' + ', '.join(map(str, pids))
-    pid = pids[0]
     with _Locked(root) as locked:
         previous = locked.read()
-        current = _stat(pid)
-        if current is None:
+        if previous.get('state') == 'active':
+            return None, f'RunControl is already frozen (id {previous["id"]})'
+        found = find(root)
+        if not found:
             return None, 'RunControl is not running'
-        if previous.get('state') == 'active' or current[0] == 'T':
-            return None, 'RunControl is already frozen' + (f' (id {previous["id"]})' if previous.get('state') == 'active' else '')
+        if len(found) > 1:
+            return None, 'more than one RunControl process: ' + ', '.join(str(pid) for pid, _ in found)
+        pid, starttime = found[0]
+        current = _stat(pid)
+        if current is None or current[1] != starttime:
+            return None, 'RunControl is not running'
+        if current[0] == 'T':
+            return None, 'RunControl is already stopped'
         now = time.monotonic_ns()
-        record = {'format': 1, 'id': ident, 'pid': pid, 'starttime': current[1], 'seconds': seconds,
+        record = {'format': 1, 'id': ident, 'pid': pid, 'starttime': starttime, 'seconds': seconds,
                   'started_monotonic_ns': now, 'until_monotonic_ns': now + int(seconds * 1e9), 'state': 'active'}
         before_signal(record)
         locked.write(record)
@@ -123,10 +130,16 @@ def freeze(root, seconds, ident, before_signal):
             locked.write(record)
             return None, 'RunControl ended before it could be frozen'
         # The timer outlives this command: its own session, no terminal, no pipes.
-        timer = subprocess.Popen([sys.executable, '-m', 'session_setup.rc_freeze', str(root), ident],
-                                 stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
-                                 start_new_session=True, close_fds=True)
+        try:
+            timer = subprocess.Popen([sys.executable, '-m', 'session_setup.rc_freeze', str(root), ident],
+                                     stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                                     start_new_session=True, close_fds=True)
+        except OSError as exc:
+            record.update(state='ended', reason='timer_failed', resumed=_resume(record), ended_monotonic_ns=time.monotonic_ns())
+            locked.write(record)
+            return None, f'the timer could not be started ({exc}); RunControl was continued at once'
         record['timer_pid'] = timer.pid
+        record['timer_starttime'] = (_stat(timer.pid) or (None, None))[1]
         locked.write(record)
     return record, None
 
@@ -140,7 +153,8 @@ def end(root, reason, ident=None, **extra):
         record.update(state='ended', reason=reason, resumed=_resume(record),
                       ended_monotonic_ns=time.monotonic_ns(), **extra)
         locked.write(record)
-    if reason != 'elapsed' and record.get('timer_pid'):
+    timer = record.get('timer_pid')
+    if reason != 'elapsed' and timer and (_stat(timer) or (None, None))[1] == record.get('timer_starttime'):
         try:
             os.kill(record['timer_pid'], signal.SIGTERM)
         except ProcessLookupError:

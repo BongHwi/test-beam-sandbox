@@ -281,6 +281,9 @@ if action in RUN_INTENTS:
     with socket.socket(socket.AF_UNIX) as s:
         s.settimeout(5)
         try:s.connect(str(root/'control.sock'))
+        except socket.timeout:
+            # The queue of the socket is full: RunControl has not taken the earlier requests.
+            print(f'request not sent: RunControl did not take the connection within 5 s; earlier requests are still waiting for it',file=sys.stderr);raise SystemExit(1)
         except OSError:
             print(f'request not sent: RunControl does not accept requests ({root/"control.sock"} is missing or refuses the connection)',file=sys.stderr);raise SystemExit(1)
         try:

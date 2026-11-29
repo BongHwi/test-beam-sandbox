@@ -89,7 +89,7 @@
      main_exes = {
 -        "rc"  : Executable(prefix+"ITS3RunControl.py",  args=f"--ini {ini_path} 2>> {rclog}"),
 -        "dc"  : Executable(prefix+"ITS3DataCollector.py"),
-+        "rc"  : Executable(prefix+"ITS3RunControl.py",  args=f"--ini {shlex.quote(ini_path)} {rc_args} {'--address '+shlex.quote(rc_address) if rc_address else ''} 2>> {shlex.quote(rclog)}"),
++        "rc"  : Executable("sh -c "+shlex.quote(prefix+"ITS3RunControl.py "+f"--ini {shlex.quote(ini_path)} {rc_args} {'--address '+shlex.quote(rc_address) if rc_address else ''} 2>> {shlex.quote(rclog)}; :")),
 +        "dc"  : Executable(prefix+"ITS3DataCollector.py", args=f"--rc tcp://127.0.0.1:{shlex.quote(rc_address)}" if rc_address else ""),
          "log" : Executable(f"{eudaq_path}/bin/euCliLogger", args="-n log -a 55000"),
          "perf": Executable( "htop")
