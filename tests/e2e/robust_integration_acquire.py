@@ -49,7 +49,10 @@ def resource_sample():
     for proc in Path('/proc').iterdir():
         if not proc.name.isdigit(): continue
         try:
-            cmdline=(proc/'cmdline').read_bytes().replace(b'\0',b' ').decode(errors='replace')
+            argv=(proc/'cmdline').read_bytes().split(b'\0')
+            # The launcher starts RunControl through sh -c; count the process, not its shell.
+            if len(argv)>1 and os.path.basename(argv[0])==b'sh' and argv[1]==b'-c': continue
+            cmdline=b' '.join(argv).decode(errors='replace')
             patterns=('ITS3RunControl.py','ITS3DataCollector.py','ALPIDEProducer.py','msensor_producer.py','session_core.server')
             role=next((x for x in patterns if x in cmdline),None)
             if not role: continue

@@ -14,7 +14,7 @@
 
 RunControl에서 `S`는 현재 run을 멈추고 다음 설정으로 넘어가며, `R`은 현재 설정을 반복하고, `T`는 시퀀스를 종료하며, `Q`는 종료 후 화면을 닫습니다. 공개 RunControl의 키를 그대로 사용합니다.
 
-화면이 상태 줄을 다시 그리는 순간에 키를 누르면 공개 RunControl이 완전히 멈출 수 있습니다. 화면이 더 바뀌지 않고 상태 파일과 raw 파일도 더 쓰이지 않으며, 상태 파일의 `updated_monotonic_ns`가 늘지 않고 제어 socket 요청에 답이 오지 않습니다. 이때는 `docker rm -f public-session`으로 세션을 지우고 다시 시작합니다. `scripts/session_control.sh public-session stop`, `repeat`, `terminate` 명령은 화면을 거치지 않으므로 이 영향을 받지 않습니다.
+화면이 상태 줄을 다시 그리는 순간에 키를 누르면 공개 RunControl이 완전히 멈출 수 있습니다. 화면이 더 바뀌지 않고 상태 파일과 raw 파일도 더 쓰이지 않으며, 상태 파일의 `updated_monotonic_ns`가 늘지 않고 제어 socket 요청에 답이 오지 않습니다. 이때는 `docker rm -f public-session`으로 세션을 지우고 다시 시작합니다. `scripts/session_control.sh public-session stop`, `repeat`, `terminate` 명령은 화면을 거치지 않으므로 이 영향을 받지 않습니다. 연습용으로는 `rc-freeze`로 RunControl이 응답하지 않는 상태를 원할 때 만들 수 있습니다. [응답을 멈춘 RunControl](#응답을-멈춘-runcontrol)을 보세요.
 
 
 nestDAQ 세션에서는 `NESTDAQ:runners`에 붙습니다. 일곱 창은 `redis`, `webctl`, `slowdash`, `runners`, `sources`, `sink`, `dqm`입니다. [nestDAQ 모드](nestdaq.md)를 참조합니다.
@@ -23,7 +23,7 @@ nestDAQ 세션에서는 `NESTDAQ:runners`에 붙습니다. 일곱 창은 `redis`
 
 다른 터미널에서 `scripts/session_control.sh public-session on`, `off`, `beam-status`를 사용합니다. 각 명령은 최근 다섯 번의 변경을 UTC 시각과 함께 표시하고 컨테이너 안의 전체 기록 경로를 알려줍니다. `on`이나 `off`가 수락되어 빔 상태가 바뀌면 목록의 마지막 줄이 방금 한 변경입니다. 프로그램이 읽는 응답에는 `--json`을 붙입니다. 빔은 run 변경과 무관하게 유지됩니다.
 
-`scripts/session_control.sh public-session stop`, `repeat`, `terminate`는 RunControl 요청 `stop_next`, `repeat`, `terminate`를 보냅니다. 화면에서 `S`, `R`, `T`를 누르는 것과 같습니다. 명령마다 RunControl의 JSON 응답을 출력하며, 요청이 받아들여지면 종료 코드 0, 아니면 1입니다. `--id ID`는 요청의 id를 정하며, 응답과 `/tmp/session-run/status.json`의 `last_intent`에 그 id가 그대로 나옵니다. 주지 않으면 id는 `operator-stop`, `operator-repeat`, `operator-terminate`입니다. id는 영문자, 숫자, `.`, `-`, `_`로 된 1–64자입니다. 다른 id는 보내지 않고 종료 코드 2로 끝납니다. 같은 `--id ID`를 `on`과 `off`에도 사용할 수 있습니다.
+`scripts/session_control.sh public-session stop`, `repeat`, `terminate`는 RunControl 요청 `stop_next`, `repeat`, `terminate`를 보냅니다. 화면에서 `S`, `R`, `T`를 누르는 것과 같습니다. 명령마다 RunControl의 JSON 응답을 출력하며, 요청이 받아들여지면 종료 코드 0, 아니면 1입니다. RunControl이 5초 안에 답하지 않을 때도 1입니다. `--id ID`는 요청의 id를 정하며, 응답과 `/tmp/session-run/status.json`의 `last_intent`에 그 id가 그대로 나옵니다. 주지 않으면 id는 `operator-stop`, `operator-repeat`, `operator-terminate`입니다. id는 영문자, 숫자, `.`, `-`, `_`로 된 1–64자입니다. 다른 id는 보내지 않고 종료 코드 2로 끝납니다. 같은 `--id ID`를 `on`과 `off`에도 사용할 수 있습니다.
 
 `scripts/analyze_session.sh public-session`으로 현재 run의 한 시점까지 분석합니다. 반복 실행하면 더 나중의 데이터를 분석하며, `--run NUMBER`를 붙이면 닫힌 run을 선택합니다. 결과는 컨테이너 안의 서로 다른 디렉터리에 저장됩니다. 명령 출력 끝에는 공개 분석이 log에 적은 값이 그대로 나옵니다: snapshot의 완전한 event 수, 마지막 event 진행 줄, track 줄과 DUT마다의 `Total efficiency of detector ...` 줄입니다. 분석이 끝나면 임시 raw 데이터 사본은 지우고 `snapshot.json`과 결과는 남깁니다. `scripts/analyze_session.sh public-session --list`는 raw 파일의 run 번호를 오래된 순서로 보여 줍니다. run이 시작될 때 `log` 창에도 run 번호가 나옵니다. 분석 중에도 취득은 계속됩니다. 한도와 복구 방법은 [세션 소스와 장치 상실](session-core.md)을 참고합니다.
 
@@ -97,6 +97,28 @@ scripts/session_control.sh public-session end-producer ALPIDE_plane_2
 명령은 RunControl 화면에 보이는 producer 이름을 받고 작업을 `command-history.jsonl`에 기록합니다. 그 뒤 RunControl은 producer의 연결이 끊긴 것으로 표시합니다.
 
 한 테스트에서 남은 producer와 collector는 계속되었고 `stop` 요청은 받아들여졌지만 끝나지 않았습니다. 종료한 producer를 pane에서 다시 띄우자 연결됐으나 `UNINIT`로 남아 다음 run에 참여하지 못했습니다. 모든 장치를 다시 쓰려면 `docker cp`로 출력을 보존하고 새 세션을 시작합니다.
+
+## 응답을 멈춘 RunControl
+
+`rc-freeze`는 producer, collector, session source, 빔을 그대로 둔 채 세션의 RunControl 프로세스를 정해진 시간 동안 멈춥니다. 더는 응답하지 않는 RunControl과 같은 상태가 됩니다. 위에서 설명한 키 입력 때의 멈춘 상태와 비슷한 상태를 원할 때 만들 수 있습니다:
+
+```sh
+# RunControl을 600초 동안 멈춥니다. 그 뒤에는 저절로 다시 움직입니다.
+scripts/session_control.sh public-session rc-freeze 600 --id practice-rc-freeze
+
+# 예정보다 빨리 다시 움직이게 합니다.
+scripts/session_control.sh public-session rc-freeze cancel
+```
+
+명령은 RunControl 프로세스에 `SIGSTOP`을 보냅니다. launcher는 RunControl을 job control이 없는 셸을 통해 시작하므로, 멈춘 동안에도 RunControl은 `rc` 창의 foreground job으로 남습니다. 컨테이너 안의 타이머가 `SECONDS` 뒤에 `SIGCONT`를 보내며, `cancel`은 바로 보냅니다. `SECONDS`는 0보다 크고 1800 이하라서, 해제를 잊은 freeze도 저절로 끝납니다. 타이머는 신호보다 먼저 시작되며, 타이머가 일찍 끝나 버리면 `SECONDS`가 지난 뒤의 첫 `session_control.sh` 명령이 RunControl을 다시 움직이게 합니다. 다른 프로세스에는 신호를 보내지 않으며, producer에게도 알리지 않습니다.
+
+freeze 동안 RunControl 화면은 바뀌지 않고 `status.json`도 더 이상 쓰이지 않습니다. `seq`와 `updated_monotonic_ns`가 멈추며, 파일은 마지막 `rc_state`, 카운트, 메시지를 담은 유효한 JSON으로 남습니다. 이 값들은 0이 아니라 오래된 값입니다. `stop`, `repeat`, `terminate` 요청에는 응답이 없습니다. 명령은 5초를 기다린 뒤 `RunControl did not answer within 5 s` 메시지와 함께 `1`로 끝납니다. 요청은 이미 보내져 제어 socket에서 기다립니다. RunControl이 다시 움직이면 기다리던 요청을 정해지지 않은 순서로, 방금 도착한 것처럼 처리하므로, 그때 적용되거나 거절될 수 있습니다. socket에는 기다리는 요청이 9개쯤까지 쌓이며, 그 뒤의 요청은 보내지 않고 `RunControl is not taking connections` 메시지와 함께 `1`로 끝납니다. `stall`처럼 상태 파일을 읽는 다른 명령도 오래된 상태를 보게 됩니다.
+
+producer는 event를 RunControl을 거치지 않고 collector에 바로 보내므로, freeze 동안에도 collector는 event를 계속 만들고 run의 raw 파일은 계속 커집니다. 키 입력 때와 달리 run이 멈추지는 않습니다. RunControl은 멈춘 동안 정해진 event 수에서 run을 끝낼 수 없습니다. 다시 움직이면 카운트가 현재 값으로 한 번에 올라가고, RunControl은 다음 확인 때 run을 멈추므로 run은 정해진 event 수보다 많은 event를 담습니다. session source는 run이 끝날 때만 collector 진행을 기다리므로 run 도중의 freeze로는 막히지 않습니다. run이 끝나는 중에 freeze하면 RunControl이 다시 움직일 때까지 run의 끝이 늦어집니다. freeze, 그리고 run의 끝에 걸친 freeze는 공개 이미지에서 처음부터 끝까지 실행해 보지 않았습니다.
+
+명령은 RunControl을 멈추거나 다시 움직이게 하면 `0`, 그렇지 않으면(RunControl이 실행 중이 아님, 이미 freeze 중, 해제할 것이 없음) `1`, 잘못된 인수에 `2`를 반환합니다. 명령은 신호를 보내기 전에 `command-history.jsonl`에 종류 `rc_freeze`, 초, 프로세스 id `pid`, 상태 파일의 `rc_state`, id(`--id`가 없으면 `operator-rc-freeze`)를 한 줄로 남깁니다. `cancel`은 해당 freeze의 id와 종류 `rc_freeze_cancel`을 담은 줄을 남깁니다. freeze의 종료는 `/tmp/session-run/rc-freeze/state.json`에 기록됩니다(`state`: `ended`, `reason`: `elapsed` 또는 `cancelled`, 그리고 `resumed`).
+
+RunControl 프로세스를 멈추는 대신 끝내는 기능은 두지 않았습니다. 공개 EUDAQ의 producer와 collector는 RunControl과의 연결이 닫히면 끝나므로, 남는 장치가 없게 됩니다.
 
 ## run 안의 시간제 정체
 
