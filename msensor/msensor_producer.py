@@ -94,6 +94,7 @@ class MSensorProducer(pyeudaq.Producer):
         self.device.arm(self.GetRunNumber(), source)
         self._run = self.GetRunNumber()
         self._stall = self._throttle = self._flood = None
+        self._flood_reported = False
         if isinstance(source, SessionSource):
             folder = os.path.dirname(os.environ['SESSION_SOURCE_SOCKET'])
             self._stall = Stall(folder, self.name)
@@ -162,7 +163,8 @@ class MSensorProducer(pyeudaq.Producer):
             if source.finished:
                 self.SetStatusTag('source_finished', '1')
                 self.SetStatusTag('source_limit', source.limit_reason or 'end_time')
-                if self._flood.until is None: self.SetStatusMsg('source_finished')
+                # After a flood its text stays the status message until the end of the run.
+                if not self._flood_reported: self.SetStatusMsg('source_finished')
             time.sleep(.001)
         pace.finish()
         self._flood.finish()
@@ -183,6 +185,7 @@ class MSensorProducer(pyeudaq.Producer):
         # it at the end of the run.
         (pyeudaq.EUDAQ_ERROR if level == 'error' else pyeudaq.EUDAQ_WARN)(self.name + ': ' + message)
         self.SetStatusMsg(message)
+        self._flood_reported = True
 
     def DoStopRun(self): self.running=False
     def DoReset(self): self.running=False

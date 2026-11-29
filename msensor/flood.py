@@ -93,8 +93,10 @@ class Flood:
                 if check(seconds, rate, level, message) is not None:
                     raise ValueError('invalid request')
         except (OSError, ValueError, KeyError, TypeError):
-            self.info = {'format': 1}
-            self._report('rejected', reason='invalid request or other run')
+            # During a flood the state of the flood stays; the request is dropped.
+            if self.until is None:
+                self.info = {'format': 1}
+                self._report('rejected', reason='invalid request or other run')
             return
         if seconds == 0:
             if self.until is not None:

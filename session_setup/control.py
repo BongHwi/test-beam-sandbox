@@ -217,7 +217,8 @@ if action=='error_flood':
     if answer.get('state')!='active':
         print(f'Error flood of {producer} not started: {answer.get("reason","rejected")}',file=sys.stderr);raise SystemExit(1)
     append(root,'error_flood',ident,producer=producer,run=run,seconds=seconds,rate=rate,level=level,message=message,started_monotonic_ns=answer.get('started_monotonic_ns'))
-    print(f'{producer} reports "{message}" as {'an error' if level=='error' else 'a warning'} line {rate:g} times per second for {length} s in run {run}; it stays RUNNING and keeps sending its events.')
+    kind='an error' if level=='error' else 'a warning'
+    print(f'{producer} reports "{message}" as {kind} line {rate:g} times per second for {length} s in run {run}; it stays RUNNING and keeps sending its events.')
     raise SystemExit(0)
 if action=='fault':
     from msensor import fault as fault_mod
