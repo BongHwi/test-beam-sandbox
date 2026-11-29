@@ -46,8 +46,8 @@ docker rm -f public-session
 ## Settings and producers
 
 - `scripts/session_control.sh NAME settings --json` returns `format`, `next` and `current`; each has the run and devices, and `current` also has `run_number` and `file`, or is `null`. In a session started with `--setup`, `next` has `beam` with `rate_hz`, and so does `current`.
-- `set`, `end-producer`, `stall`, `throttle` and `fault` return `0` on success; `1` for invalid values, an absent process, a stall or throttle that did not start, or a fault that could not be armed or cancelled; and `2` for invalid arguments or unknown items.
-- `command-history.jsonl` contains `format`, `seq`, `utc`, `monotonic_ns`, `kind`, `id` and the changed `section`, `item`, `value`, `previous`, or the `producer`, `pid`, `signal` and `ended`; the fields for `stall`, `throttle`, `fault` and `fault_cancel` are given in the [operator screen guide](operator-screen.md). For a `set` of the beam rate, `section` is `beam`.
+- `set`, `end-producer`, `stall`, `throttle`, `error_flood` and `fault` return `0` on success; `1` for invalid values, an absent process, a stall, throttle or error flood that did not start, or a fault that could not be armed or cancelled; and `2` for invalid arguments or unknown items.
+- `command-history.jsonl` contains `format`, `seq`, `utc`, `monotonic_ns`, `kind`, `id` and the changed `section`, `item`, `value`, `previous`, or the `producer`, `pid`, `signal` and `ended`; the fields for `stall`, `throttle`, `error_flood`, `fault` and `fault_cancel` are given in the [operator screen guide](operator-screen.md). For a `set` of the beam rate, `section` is `beam`.
 - `run<number>.conf` keeps the configuration read for that run.
 - QA writes `settings_changed` as the differences from the setup file, an empty list when equal, or `null` when unavailable.
 

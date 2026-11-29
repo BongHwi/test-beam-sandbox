@@ -15,6 +15,7 @@ from msensor.session_source import SessionSource
 from msensor.stall import Stall
 from msensor.throttle import Throttle
 from msensor.pace import Pace
+from msensor.flood import Flood
 from msensor.fault import consume as consume_fault
 
 def send_immediately():
@@ -92,13 +93,15 @@ class MSensorProducer(pyeudaq.Producer):
                   else SyntheticSource(self.device.config))
         self.device.arm(self.GetRunNumber(), source)
         self._run = self.GetRunNumber()
-        self._stall = self._throttle = None
+        self._stall = self._throttle = self._flood = None
         if isinstance(source, SessionSource):
             folder = os.path.dirname(os.environ['SESSION_SOURCE_SOCKET'])
             self._stall = Stall(folder, self.name)
             self._stall.reset()
             self._throttle = Throttle(folder, self.name)
             self._throttle.reset()
+            self._flood = Flood(folder, self.name)
+            self._flood.reset()
         begin={'readout_mode':self.device.config['readout_mode'],'settings':self.device.detector,'config_hash':self.device.config_hash}
         if self.device.stream:
             begin.update(stream_id=self.device.stream_id,stream_file=self.device.stream.path.name,window_length_ns=self.device.config['window_length_ns'])
@@ -154,12 +157,15 @@ class MSensorProducer(pyeudaq.Producer):
                 source.mark_processed(self.device.time)
             count = pace.release(held, lambda record: record['trigger_time_ns'], self.device.time)
             if count: self._send([held.popleft() for _ in range(count)])
+            line = self._flood.due(self._run)
+            if line: self._flood_line(*line)
             if source.finished:
                 self.SetStatusTag('source_finished', '1')
                 self.SetStatusTag('source_limit', source.limit_reason or 'end_time')
-                self.SetStatusMsg('source_finished')
+                if self._flood.until is None: self.SetStatusMsg('source_finished')
             time.sleep(.001)
         pace.finish()
+        self._flood.finish()
         self._send(list(held))
         source.stop()
         source.poll()
@@ -170,6 +176,13 @@ class MSensorProducer(pyeudaq.Producer):
         self._send(summary.pop('remaining_records'))
         source.wait_barrier()
         self._status_event(eore=True, values=summary)
+
+    def _flood_line(self, level, message):
+        # As a device library reports a read error: a log line and the status message,
+        # without a change of state. The message stays until the producer base replaces
+        # it at the end of the run.
+        (pyeudaq.EUDAQ_ERROR if level == 'error' else pyeudaq.EUDAQ_WARN)(self.name + ': ' + message)
+        self.SetStatusMsg(message)
 
     def DoStopRun(self): self.running=False
     def DoReset(self): self.running=False
