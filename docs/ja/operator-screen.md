@@ -100,7 +100,7 @@ scripts/session_control.sh public-session end-producer ALPIDE_plane_2
 
 ## 応答しなくなった RunControl
 
-`rc-freeze` は、producer、collector、session source、ビームをそのままに、セッションの RunControl プロセスを指定した時間だけ止めます。応答しなくなった RunControl と同じです。上で説明したキー入力による停止状態に近い状態を、必要なときに作れます:
+`rc-freeze` は、producer、collector、session source、ビームをそのままに、セッションの RunControl プロセスを指定した時間だけ止めます。応答しなくなった RunControl と同じ状態になります。上で説明したキー入力による停止状態に近い状態を、必要なときに作れます:
 
 ```sh
 # RunControl を 600 秒間止めます。その後は自動で再開します。
@@ -110,13 +110,13 @@ scripts/session_control.sh public-session rc-freeze 600 --id practice-rc-freeze
 scripts/session_control.sh public-session rc-freeze cancel
 ```
 
-コマンドは RunControl プロセスに `SIGSTOP` を送ります。launcher は RunControl をジョブ制御のないシェルを通して起動するので、止まっている間も RunControl は `rc` ウィンドウのフォアグラウンドジョブのままです。コンテナ内のタイマーが `SECONDS` 後に `SIGCONT` を送り、`cancel` はすぐに送ります。`SECONDS` は 0 より大きく 1800 以下なので、忘れられた freeze も自動で終わります。ほかのプロセスには信号を送らず、producer にも知らせません。
+コマンドは RunControl プロセスに `SIGSTOP` を送ります。launcher は RunControl をジョブ制御のないシェルを通して起動するので、止まっている間も RunControl は `rc` ウィンドウのフォアグラウンドジョブのままです。コンテナー内のタイマーが `SECONDS` 後に `SIGCONT` を送り、`cancel` はすぐに送ります。`SECONDS` は 0 より大きく 1800 以下なので、解除を忘れた freeze も自動で終わります。ほかのプロセスには信号を送らず、producer にも知らせません。
 
-freeze の間、RunControl 画面は変わらず、`status.json` も書かれなくなります。`seq` と `updated_monotonic_ns` が止まり、ファイルは最後の `rc_state`、数、メッセージを持つ有効な JSON のまま残ります。これらは 0 ではなく古い値です。`stop`、`repeat`、`terminate` の要求には応答がありません。コマンドは 5 秒待った後、`RunControl did not answer within 5 s` というメッセージとともに `1` で終わります。要求はすでに送られ、制御 socket で待っています。RunControl が再開すると、待っていた要求を決まらない順に、いま届いたかのように処理するので、そのときに適用されることも拒否されることもあります。`stall` のように状態ファイルを読むほかのコマンドも、古い状態を見ることになります。
+freeze の間、RunControl 画面は変わらず、`status.json` も書かれなくなります。`seq` と `updated_monotonic_ns` が止まり、ファイルは最後の `rc_state`、カウント、メッセージを持つ有効な JSON のまま残ります。これらは 0 ではなく古い値です。`stop`、`repeat`、`terminate` の要求には応答がありません。コマンドは 5 秒待った後、`RunControl did not answer within 5 s` というメッセージとともに `1` で終わります。要求はすでに送られ、制御 socket で待っています。RunControl が再開すると、待っていた要求を決まった順ではなく、いま届いたかのように処理するので、そのときに適用されることも拒否されることもあります。`stall` のように状態ファイルを読むほかのコマンドも、古い状態を見ることになります。
 
-producer は event を RunControl を通さず collector に直接送るので、freeze の間も collector は event を組み立て続け、run の raw ファイルは大きくなり続けます。キー入力の場合と違い、run は止まりません。RunControl は止まっている間、指定した event 数で run を終えられません。再開すると数が現在の値に跳び、RunControl は次の確認で run を止めるので、run は指定した event 数より多くの event を含みます。session source は run の終わりにだけ collector の進行を待つので、run の途中の freeze には引き止められません。run が終わる途中で freeze すると、RunControl が再開するまで run の終わりが遅れます。freeze、および run の終わりをまたぐ freeze は、公開イメージで最初から最後まで実行していません。
+producer は event を RunControl を通さず collector に直接送るので、freeze の間も collector は event を組み立て続け、run の raw ファイルは大きくなり続けます。キー入力の場合と違い、run は止まりません。RunControl は止まっている間、指定した event 数で run を終えられません。再開するとカウントが現在の値まで一気に進み、RunControl は次の確認で run を止めるので、run は指定した event 数より多くの event を含みます。session source は run の終わりにだけ collector の進行を待つので、run の途中の freeze で止まることはありません。run の終了中に freeze すると、RunControl が再開するまで run の終了が遅れます。freeze、および run の終わりをまたぐ freeze は、公開イメージで最初から最後まで実行していません。
 
-コマンドは、RunControl を止めたか再開させたときに `0`、そうでないとき（RunControl が実行中でない、すでに freeze 中、解除するものがない）に `1`、不正な引数に `2` を返します。コマンドは信号を送る前に、`command-history.jsonl` に種類 `rc_freeze`、秒数、プロセス id `pid`、状態ファイルの `rc_state`、id（`--id` がなければ `operator-rc-freeze`）を 1 行で残します。`cancel` は freeze の id で種類 `rc_freeze_cancel` の行を残します。終わりは `/tmp/session-run/rc-freeze/state.json` に記録されます（`state` `ended`、`reason` `elapsed` または `cancelled`、`resumed`）。
+コマンドは、RunControl を止めたか再開させたときに `0`、そうでないとき（RunControl が実行中でない、すでに freeze 中、解除するものがない）に `1`、不正な引数に `2` を返します。コマンドは信号を送る前に、`command-history.jsonl` に種類 `rc_freeze`、秒数、プロセス id `pid`、状態ファイルの `rc_state`、id（`--id` がなければ `operator-rc-freeze`）を 1 行で残します。`cancel` は freeze の id で種類 `rc_freeze_cancel` の行を残します。freeze の終了は `/tmp/session-run/rc-freeze/state.json` に記録されます（`state`: `ended`、`reason`: `elapsed` または `cancelled`、および `resumed`）。
 
 RunControl プロセスを止める代わりに終了させる機能は設けていません。公開 EUDAQ の producer と collector は RunControl との接続が閉じると終了するので、残るデバイスがなくなります。
 
