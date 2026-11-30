@@ -56,7 +56,11 @@ class Hook:
             try:
                 self.listener = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
                 self.listener.bind(control_socket)
-                os.chmod(control_socket, 0o600)
+                try:
+                    os.chmod(control_socket, 0o600)
+                except OSError:
+                    # A macOS host directory mounted as the session directory refuses chmod on a socket.
+                    LOG.warning('control socket mode left unchanged')
                 self.socket_identity = os.stat(control_socket).st_ino
                 self.listener.listen(8)
                 self.listener.settimeout(.2)
