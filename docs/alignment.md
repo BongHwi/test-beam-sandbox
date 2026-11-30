@@ -16,7 +16,7 @@ QA uses the aligned geometry and names the alignment it used. Without an alignme
 
 ## Reuse
 
-`scripts/align_session.sh public-session --save alignment.json` saves the result. `scripts/start_session.sh --setup FILE --alignment alignment.json` gives it to a new session, which can then run QA without aligning again. The saved alignment is used only when the devices are the same: changing the run length, thresholds, switched-off tiles or the beam keeps it valid; adding, removing or moving a device does not, and the start command then says why and starts without it.
+`scripts/align_session.sh public-session --save alignment.json` saves the result. `scripts/start_session.sh --setup FILE --alignment alignment.json` gives it to a new session, which can then run QA without aligning again. The saved alignment is used only when the devices are the same: changing the run length, thresholds, switched-off tiles or the beam keeps it valid; adding, removing or moving a device does not, and the start command then says why and starts without it. `session_id` in `alignment.json` names the session that made the alignment and stays the same when another session uses it.
 
 ## When to align again
 

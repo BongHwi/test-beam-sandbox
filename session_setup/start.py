@@ -23,6 +23,8 @@ else:
     geometry['continuous']=True
     geometry.pop('end_ns',None)
 (root/'session-mode').write_text(('example' if args.example else 'operator')+'\n')
+from session_setup import session_id
+print('Session id: '+session_id.create(root))
 geometry_path=root/'active-geometry.json'
 geometry_path.write_text(json.dumps(geometry,indent=2)+'\n')
 private_dir = None

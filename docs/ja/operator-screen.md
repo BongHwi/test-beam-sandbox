@@ -200,9 +200,10 @@ QA は実行のたびにセッションのコンテナーの `/tmp/session-run/q
 - `tracks`: 再構成したトラックの数。解析が報告しない場合は `null`。
 - `efficiency`: DUT ごとに一つ、`dut`（解析名）、`percent`（%）、`plus` と `minus`（上下の誤差、%）、`matched` と `total`（ヒットが結び付いたトラックの数と数えたトラックの数）。DUT がなければ空です。
 - `alignment.id`: 使ったアライメント。アライメントがなければ `alignment` は `null` です。
+- `session_id`: 結果を作ったセッションの id で、`session.json` の値と同じです（[自動実行](automation.md)）。`session.json` のないセッションディレクトリでは `null` です。
 - `position_warning`: アライメントの後にデバイスが動いたようだと QA が判断したときだけあります。
 
-`not_aligned` のとき `latest.json` にはこれらの項目のうち `format`、`status`、`started_utc`、`finished_utc`、`alignment`（`null`）だけがあります。`ok` と `failed` のときはすべてあり、`position_warning` は該当するときだけです。`failed` のときは `tracks` が `null` で `efficiency` が空のことがあります。`history.jsonl` の各行には `format`、`id`、`run`、`data_events`、`tracks`、`efficiency`、`started_utc`、`finished_utc` があります。二つのファイルのほかの項目は変わることがあります。QA コマンドはこれまでと同じ行を表示し、結果ページはこれらのファイルを読みます。
+`not_aligned` のとき `latest.json` にはこれらの項目のうち `format`、`status`、`session_id`、`started_utc`、`finished_utc`、`alignment`（`null`）だけがあります。`ok` と `failed` のときはすべてあり、`position_warning` は該当するときだけです。`failed` のときは `tracks` が `null` で `efficiency` が空のことがあります。`history.jsonl` の各行には `format`、`session_id`、`id`、`run`、`data_events`、`tracks`、`efficiency`、`started_utc`、`finished_utc` があります。二つのファイルのほかの項目は変わることがあります。QA コマンドはこれまでと同じ行を表示し、結果ページはこれらのファイルを読みます。
 
 ## Corryvreckan を自分で実行する
 

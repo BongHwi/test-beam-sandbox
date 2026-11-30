@@ -16,7 +16,7 @@ QA はアライメントしたジオメトリを使い、どのアライメン�
 
 ## 再利用
 
-`scripts/align_session.sh public-session --save alignment.json` は結果を保存します。`scripts/start_session.sh --setup FILE --alignment alignment.json` で新しいセッションに渡すと、アライメントし直さずに QA ができます。保存したアライメントはデバイスが同じときだけ使われます。run の長さ、threshold、オフのタイル、ビームを変えても有効ですが、デバイスを追加、削除、移動すると無効になり、そのとき開始コマンドは理由を示してアライメントなしで開始します。
+`scripts/align_session.sh public-session --save alignment.json` は結果を保存します。`scripts/start_session.sh --setup FILE --alignment alignment.json` で新しいセッションに渡すと、アライメントし直さずに QA ができます。保存したアライメントはデバイスが同じときだけ使われます。run の長さ、threshold、オフのタイル、ビームを変えても有効ですが、デバイスを追加、削除、移動すると無効になり、そのとき開始コマンドは理由を示してアライメントなしで開始します。`alignment.json` の `session_id` はアライメントを作ったセッションを示し、別のセッションがそのアライメントを使っても変わりません。
 
 ## アライメントし直すとき
 
