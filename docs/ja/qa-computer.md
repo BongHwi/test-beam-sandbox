@@ -45,7 +45,7 @@ scripts/align_session.sh --session-dir ./session-copy [--out ./session-copy-qa] 
 scripts/analyze_session.sh --session-dir ./session-copy [--out ./session-copy-qa] [--run NUMBER | --list] [--alignment alignment.json]
 ```
 
-各コマンドはフルイメージでネットワークなしのコンテナを起動し、コピーを読み取り専用でマウントして、`alignment/` と `qa/` を出力ディレクトリに書きます。出力ディレクトリの既定はコピーのパスに `-qa` を付けたものです。コピー自体は変わらないので、`rsync --delete` が結果を消すことはありません。`--session-dir` にはボリューム名も指定できます。QA は出力ディレクトリのアライメントを先に使い、なければセッションディレクトリのものを使います。コピーではアライメントはイベントが増えるのを待たず、コピーされたままの run を使います。結果ページ（`--page`）にはセッションコンテナが必要です。コンテナの中ではモジュールも同じオプションを受け付けます: `python -m session_setup.analyze --session-dir DIR --out DIR`、`python -m session_setup.align --session-dir DIR --out DIR`。
+各コマンドはフルイメージでネットワークなしのコンテナを起動し、コピーを読み取り専用でマウントして、`alignment/` と `qa/` を出力ディレクトリに書きます。出力ディレクトリの既定はコピーのパスに `-qa` を付けたもの（ボリュームなら `./NAME-qa`）で、結果のファイルはコマンドを実行したユーザーのものです。コピー自体は変わらないので、`rsync --delete` が結果を消すことはありません。`--session-dir` にはボリューム名も指定できます。QA は出力ディレクトリのアライメントを先に使い、なければセッションディレクトリのものを使います。デバイスに合わないアライメントはメッセージを出して飛ばします。コピーではアライメントはイベントが増えるのを待たず、コピーされたままの run を使います。結果ページ（`--page`）にはセッションコンテナが必要です。コンテナの中ではモジュールも同じオプションを受け付けます: `python -m session_setup.analyze --session-dir DIR --out DIR`、`python -m session_setup.align --session-dir DIR --out DIR`。
 
 QA は `analysis-geometry.conf` とその mask ファイル、`setup.json`、raw ファイルとその `run<N>.conf`、`beam-runs.jsonl`（変更された設定を示すための run ごとのビームレート）、`session-mode`、`session.json`、あれば `alignment/alignment.json` を読みます。アライメントは同じファイルと `status.json` を読みます。`a.conf` は次の run の設定なので読みません。
 

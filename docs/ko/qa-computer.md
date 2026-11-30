@@ -45,7 +45,7 @@ scripts/align_session.sh --session-dir ./session-copy [--out ./session-copy-qa] 
 scripts/analyze_session.sh --session-dir ./session-copy [--out ./session-copy-qa] [--run NUMBER | --list] [--alignment alignment.json]
 ```
 
-각 명령은 전체 이미지로 네트워크 없는 컨테이너를 띄워 복사본을 읽기 전용으로 붙이고, `alignment/`와 `qa/`를 출력 디렉터리에 씁니다. 출력 디렉터리의 기본값은 복사본 경로 뒤에 `-qa`를 붙인 것입니다. 복사본은 바뀌지 않으므로 `rsync --delete`가 결과를 지우지 않습니다. `--session-dir`에는 볼륨 이름도 줄 수 있습니다. QA는 출력 디렉터리의 정렬을 먼저 쓰고, 없으면 세션 디렉터리의 정렬을 씁니다. 복사본에서는 정렬이 이벤트가 더 쌓이기를 기다리지 않고, 복사된 그대로의 run을 씁니다. 결과 페이지(`--page`)는 세션 컨테이너가 있어야 합니다. 컨테이너 안에서는 모듈도 같은 옵션을 받습니다: `python -m session_setup.analyze --session-dir DIR --out DIR`, `python -m session_setup.align --session-dir DIR --out DIR`.
+각 명령은 전체 이미지로 네트워크 없는 컨테이너를 띄워 복사본을 읽기 전용으로 붙이고, `alignment/`와 `qa/`를 출력 디렉터리에 씁니다. 출력 디렉터리의 기본값은 복사본 경로 뒤에 `-qa`를 붙인 것(볼륨이면 `./NAME-qa`)이며, 결과 파일은 명령을 실행한 사용자의 것입니다. 복사본은 바뀌지 않으므로 `rsync --delete`가 결과를 지우지 않습니다. `--session-dir`에는 볼륨 이름도 줄 수 있습니다. QA는 출력 디렉터리의 정렬을 먼저 쓰고, 없으면 세션 디렉터리의 정렬을 씁니다. 장치와 맞지 않는 정렬은 메시지를 내고 건너뜁니다. 복사본에서는 정렬이 이벤트가 더 쌓이기를 기다리지 않고, 복사된 그대로의 run을 씁니다. 결과 페이지(`--page`)는 세션 컨테이너가 있어야 합니다. 컨테이너 안에서는 모듈도 같은 옵션을 받습니다: `python -m session_setup.analyze --session-dir DIR --out DIR`, `python -m session_setup.align --session-dir DIR --out DIR`.
 
 QA는 `analysis-geometry.conf`와 그 mask 파일, `setup.json`, raw 파일과 그 `run<N>.conf`, `beam-runs.jsonl`(바뀐 설정을 알리기 위한 run별 빔 rate), `session-mode`, `session.json`, 있으면 `alignment/alignment.json`을 읽습니다. 정렬은 같은 파일과 `status.json`을 읽습니다. `a.conf`는 다음 run의 설정이므로 읽지 않습니다.
 

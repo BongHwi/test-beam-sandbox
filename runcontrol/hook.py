@@ -203,6 +203,7 @@ class Hook:
             raw = next(n for n in os.listdir(folder) if re.fullmatch(r'run0*' + str(number) + r'\.raw', n))
             destination = os.path.join(folder, raw[:-4] + '.conf')
             fd, temporary = tempfile.mkstemp(prefix='.run-conf-', dir=folder)
+            os.fchmod(fd, 0o644)  # readable by a read-only copy (scripts/serve_session.sh)
             try:
                 with os.fdopen(fd, 'wb') as out: out.write(content)
                 with self.guard:
@@ -266,6 +267,7 @@ class Hook:
                 doc = {'schema':'its3-runcontrol-status/v1','seq':self.seq,'rc_state':self.state,'connections':connections,'config':dict(self.config),'run':{'number':self.run_number,'target_events':self.target,'events':events},'pending_intent':self.pending,'last_intent':self.last,'updated_monotonic_ns':time.monotonic_ns()}
                 dirname = os.path.dirname(os.path.abspath(self.path))
                 fd, temporary = tempfile.mkstemp(prefix='.its3-status-',dir=dirname)
+                os.fchmod(fd, 0o644)  # readable by a read-only copy
                 try:
                     with os.fdopen(fd,'w') as f: json.dump(doc,f); f.write('\n')
                     os.replace(temporary,self.path)

@@ -18,7 +18,10 @@ if [[ "$1" == --session-dir ]]; then
       *) usage ;;
     esac
   done
-  [[ -n "$out" ]] || out="${session%/}-qa"
+  if [[ -z "$out" ]]; then
+    # Default: beside the copied directory, or ./NAME-qa for a volume.
+    if [[ -d "$session" && ( "$session" == */* || "$session" == .* ) ]]; then out="$(cd "$session" && pwd)-qa"; else out="./$session-qa"; fi
+  fi
   source "$(dirname "$0")/lib/outside.sh"
   arguments=(session_setup.align)
   if [[ -n "$run" ]]; then arguments+=(--run "$run"); fi

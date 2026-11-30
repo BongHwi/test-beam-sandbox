@@ -19,5 +19,6 @@ run_outside() {
   mkdir -p "$out" || return 1
   out=$(cd "$out" && pwd)
   [[ "$source" != "$out" ]] || { echo '--out must differ from the session directory' >&2; return 2; }
-  docker run --rm --network none -v "$source:/session:ro" -v "$out:/out" "$image" python -m "$@" --session-dir /session --out /out
+  # Results belong to the user who runs the command, not to root.
+  docker run --rm --network none --user "$(id -u):$(id -g)" -e HOME=/tmp -v "$source:/session:ro" -v "$out:/out" "$image" python -m "$@" --session-dir /session --out /out
 }

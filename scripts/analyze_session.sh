@@ -21,7 +21,10 @@ if [[ "$1" == --session-dir ]]; then
     esac
   done
   if [[ $list == 1 && -n "$run" ]]; then usage; fi
-  [[ -n "$out" ]] || out="${session%/}-qa"
+  if [[ -z "$out" ]]; then
+    # Default: beside the copied directory, or ./NAME-qa for a volume.
+    if [[ -d "$session" && ( "$session" == */* || "$session" == .* ) ]]; then out="$(cd "$session" && pwd)-qa"; else out="./$session-qa"; fi
+  fi
   if [[ -n "$alignment" ]]; then
     [[ -f "$alignment" ]] || { echo "alignment file is missing: $alignment" >&2; exit 2; }
     mkdir -p "$out/alignment" && cp "$alignment" "$out/alignment/alignment.json"
@@ -31,7 +34,7 @@ if [[ "$1" == --session-dir ]]; then
   if [[ $list == 1 ]]; then arguments+=(--list); fi
   if [[ -n "$run" ]]; then arguments+=(--run "$run"); fi
   code=0; run_outside "$session" "$out" "$image" "${arguments[@]}" || code=$?
-  if [[ $list == 0 ]]; then printf 'QA results: %s/qa\n' "$(cd "$out" && pwd)"; fi
+  if [[ $list == 0 && -d "$out/qa" ]]; then printf 'QA results: %s/qa\n' "$(cd "$out" && pwd)"; fi
   exit "$code"
 fi
 name=$1; shift

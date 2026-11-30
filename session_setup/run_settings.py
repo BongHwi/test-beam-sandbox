@@ -186,6 +186,7 @@ def set_beam(root, initial, item, raw, ident):
         if value == previous:
             return f'Next run: beam rate_hz {raw} (unchanged)'
         fd,tmp=tempfile.mkstemp(prefix='.beam-next-',dir=root)
+        os.fchmod(fd,0o644)  # readable by a read-only copy (scripts/serve_session.sh)
         try:
             with os.fdopen(fd,'w') as out:
                 json.dump({'format':1,'rate_hz':value,'setup_rate_hz':initial['beam']['rate_hz']},out); out.write('\n')
@@ -241,6 +242,7 @@ def set_value(root, section, item, raw, ident):
             generate(layout,tmp,mode='operator',options=options)
             data=(Path(tmp)/'a.conf').read_bytes()
         fd,tmp=tempfile.mkstemp(prefix='.a-conf-',dir=root)
+        os.fchmod(fd,0o644)  # readable by a read-only copy
         try:
             with os.fdopen(fd,'wb') as out:out.write(data)
             os.replace(tmp,root/'a.conf')

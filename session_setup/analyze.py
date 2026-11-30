@@ -43,7 +43,7 @@ def write_result(status,**values):
     temporary=qa/'.latest.json.tmp';temporary.write_text(json.dumps(RESULT,indent=2)+'\n');temporary.replace(qa/'latest.json')
     if status=='ok':
         keep=('format','session_id','id','origin','started_utc','finished_utc','run','data_events','tracks','efficiency','settings_changed')
-        with (qa/'history.jsonl').open('a') as out:out.write(json.dumps({k:RESULT.get(k) for k in keep})+'\n')
+        with (qa/'history.jsonl').open('a') as stream:stream.write(json.dumps({k:RESULT.get(k) for k in keep})+'\n')
 
 def parsed(analysis):
     """Numbers of the public analysis log, as QA prints them."""
@@ -137,13 +137,16 @@ from session_setup import aligned
 nominal_text=(root/'analysis-geometry.conf').read_text()
 setup=json.loads((root/'setup.json').read_text()) if (root/'setup.json').is_file() else {}
 offset_max=setup.get('positions',{}).get('offset_max_mm',0)
-# An alignment made from the copy (in out) comes before the one the session itself has.
-alignment=aligned.load(out) or aligned.load(root)
-if alignment:
-    reason=aligned.matches(alignment,nominal_text)
+# An alignment of the output directory (made from a copy, or given with --alignment) comes before the one the
+# session itself has; one that does not fit these devices is skipped.
+alignment=None
+for place,candidate in (('output directory',aligned.load(out) if out!=root else None),('session',aligned.load(root))):
+    if not candidate:continue
+    reason=aligned.matches(candidate,nominal_text)
     if reason:
-        print(f'The alignment in this session cannot be used: {reason}.')
-        alignment=None
+        print(f'The alignment in this {place} cannot be used: {reason}.')
+        continue
+    alignment=candidate;break
 RESULT['alignment']=None
 if alignment:
     RESULT['alignment']={k:alignment.get(k) for k in ('id','run','data_events','corrections_um','tracks_per_event_before',
@@ -152,7 +155,7 @@ if alignment:
     print(f'Using alignment {alignment["id"]} (made from {alignment["run"]} with {alignment["data_events"]} data events).',flush=True)
 elif offset_max:
     print(f'NOT ALIGNED: the actual device positions differ from the setup by up to {offset_max} mm in x and y. '
-          'Align first with: scripts/align_session.sh CONTAINER')
+          'Align first with: scripts/align_session.sh CONTAINER (for a copy: --session-dir DIR)')
     print('QA stops here; no numbers were produced.')
     write_result('not_aligned',offset_max_mm=offset_max)
     raise SystemExit(3)
@@ -189,7 +192,7 @@ def position_check(analysis):
         if low:why.append(f'{data["tracks_per_event"]:.3f} tracks per event against {alignment["tracks_per_event_after"]:.3f} when aligned')
         RESULT['position_warning']='; '.join(why)
         print('  POSITIONS CHANGED? '+'; '.join(why)+'. The devices seem to have moved since this alignment; '
-              'align again with: scripts/align_session.sh CONTAINER')
+              'align again with: scripts/align_session.sh CONTAINER (for a copy: --session-dir DIR)')
 
 RESIDUAL_LIMIT_UM=20
 raws=list(root.glob('run*.raw'))
