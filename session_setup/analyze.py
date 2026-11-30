@@ -12,12 +12,17 @@ import subprocess
 import sys
 import uuid
 
-root=Path('/tmp/session-run')
 parser=argparse.ArgumentParser(description=__doc__)
+parser.add_argument('--session-dir',default='/tmp/session-run',help='session directory to read, e.g. a copy on another computer')
+parser.add_argument('--out',help='directory for the QA results (qa/); defaults to the session directory')
 parser.add_argument('--run',help='EUDAQ run number to analyze; defaults to the current run')
 parser.add_argument('--list',action='store_true',help='list the run numbers of the raw files and exit')
 parser.add_argument('--from-page',action='store_true',help='QA repeated by the result page; only its newest results are kept')
 args=parser.parse_args()
+# root is only read; out receives qa/ (and analysis/ of the finite example). They are the same in the session container.
+root=Path(args.session_dir)
+out=Path(args.out) if args.out else root
+if not root.is_dir():raise SystemExit(f'session directory is missing: {root}')
 if args.list:
     found=sorted(root.glob('run*.raw'),key=lambda p:p.stat().st_mtime_ns)
     if not found:print('No raw file was found.');raise SystemExit(0)
@@ -33,12 +38,12 @@ RESULT={'format':1,'status':None,'session_id':session_id.read(root),'started_utc
 KEEP_PAGE_RESULTS=3
 
 def write_result(status,**values):
-    qa=root/'qa';qa.mkdir(exist_ok=True)
+    qa=out/'qa';qa.mkdir(parents=True,exist_ok=True)
     RESULT.update(values,status=status,finished_utc=datetime.now(timezone.utc).isoformat())
     temporary=qa/'.latest.json.tmp';temporary.write_text(json.dumps(RESULT,indent=2)+'\n');temporary.replace(qa/'latest.json')
     if status=='ok':
         keep=('format','session_id','id','origin','started_utc','finished_utc','run','data_events','tracks','efficiency','settings_changed')
-        with (qa/'history.jsonl').open('a') as out:out.write(json.dumps({k:RESULT.get(k) for k in keep})+'\n')
+        with (qa/'history.jsonl').open('a') as stream:stream.write(json.dumps({k:RESULT.get(k) for k in keep})+'\n')
 
 def parsed(analysis):
     """Numbers of the public analysis log, as QA prints them."""
@@ -70,7 +75,8 @@ def summary(analysis):
             tracks=[f'{counted} tracks reconstructed (Tracking4D, no DUT in this setup)']
             efficiency=['Efficiency: none; this setup has no msensor DUT']
     for x in tracks or ['no track line in the log']:print('  Tracks: '+x)
-    for x in tiles_off(Path(analysis).parent/'analysis-geometry.conf'):print('  '+x)
+    geometry=Path(analysis).parent/'analysis-geometry.conf'
+    for x in tiles_off(geometry if geometry.is_file() else root/'analysis-geometry.conf'):print('  '+x)
     for x in efficiency or ['no efficiency line in the log']:print('  '+x)
 def tiles_off(geometry):
     """One line per DUT whose switched-off tiles the efficiency leaves out."""
@@ -81,6 +87,16 @@ def tiles_off(geometry):
         elif line.startswith('# tiles off:') and name:
             lines.append(f'Tiles off in {name} (not counted in its efficiency): {line.split(":",1)[1].strip()}')
     return lines
+
+def tiles_off_ids(geometry):
+    """Switched-off tiles of each DUT: analysis name -> ascending tile numbers (numbered as in docs/msensor.md)."""
+    if not geometry.is_file():return {}
+    found={};name=None
+    for line in geometry.read_text().splitlines():
+        if line.startswith('[') and line.endswith(']'):name=line[1:-1]
+        elif line.startswith('# tiles off:') and name:
+            found[name]=sorted(int(t) for t in line.split(':',1)[1].replace(',',' ').split())
+    return found
 
 def track_count(histograms):
     if not histograms.is_file():return None
@@ -100,8 +116,8 @@ def reference_planes(geometry):
     return sum(roles[n]!='dut' for n in sections)
 
 # One QA at a time per session: a terminal run and a page refresh wait for each other.
-(root/'qa').mkdir(exist_ok=True)
-lock=(root/'qa'/'.lock').open('w')
+(out/'qa').mkdir(parents=True,exist_ok=True)
+lock=(out/'qa'/'.lock').open('w')
 fcntl.flock(lock,fcntl.LOCK_EX)
 RESULT['started_utc']=datetime.now(timezone.utc).isoformat()
 
@@ -121,12 +137,16 @@ from session_setup import aligned
 nominal_text=(root/'analysis-geometry.conf').read_text()
 setup=json.loads((root/'setup.json').read_text()) if (root/'setup.json').is_file() else {}
 offset_max=setup.get('positions',{}).get('offset_max_mm',0)
-alignment=aligned.load(root)
-if alignment:
-    reason=aligned.matches(alignment,nominal_text)
+# An alignment of the output directory (made from a copy, or given with --alignment) comes before the one the
+# session itself has; one that does not fit these devices is skipped.
+alignment=None
+for place,candidate in (('output directory',aligned.load(out) if out!=root else None),('session',aligned.load(root))):
+    if not candidate:continue
+    reason=aligned.matches(candidate,nominal_text)
     if reason:
-        print(f'The alignment in this session cannot be used: {reason}.')
-        alignment=None
+        print(f'The alignment in this {place} cannot be used: {reason}.')
+        continue
+    alignment=candidate;break
 RESULT['alignment']=None
 if alignment:
     RESULT['alignment']={k:alignment.get(k) for k in ('id','run','data_events','corrections_um','tracks_per_event_before',
@@ -135,7 +155,7 @@ if alignment:
     print(f'Using alignment {alignment["id"]} (made from {alignment["run"]} with {alignment["data_events"]} data events).',flush=True)
 elif offset_max:
     print(f'NOT ALIGNED: the actual device positions differ from the setup by up to {offset_max} mm in x and y. '
-          'Align first with: scripts/align_session.sh CONTAINER')
+          'Align first with: scripts/align_session.sh CONTAINER (for a copy: --session-dir DIR)')
     print('QA stops here; no numbers were produced.')
     write_result('not_aligned',offset_max_mm=offset_max)
     raise SystemExit(3)
@@ -172,7 +192,7 @@ def position_check(analysis):
         if low:why.append(f'{data["tracks_per_event"]:.3f} tracks per event against {alignment["tracks_per_event_after"]:.3f} when aligned')
         RESULT['position_warning']='; '.join(why)
         print('  POSITIONS CHANGED? '+'; '.join(why)+'. The devices seem to have moved since this alignment; '
-              'align again with: scripts/align_session.sh CONTAINER')
+              'align again with: scripts/align_session.sh CONTAINER (for a copy: --session-dir DIR)')
 
 RESIDUAL_LIMIT_UM=20
 raws=list(root.glob('run*.raw'))
@@ -204,20 +224,24 @@ def settings_summary():
 subprocess.run(['bash','/opt/public-work/integration/build_modules.sh','/opt/public-work/integration','/tmp'],check=True)
 example=(root/'session-mode').is_file() and (root/'session-mode').read_text().strip()=='example' and args.run is None
 if example:
-    command=['python','/opt/public-work/session_setup/integration_analysis.py',str(raw),str(root/'analysis')]
+    command=['python','/opt/public-work/session_setup/integration_analysis.py',str(raw),str(out/'analysis')]
     if alignment:
-        (root/'qa-geometry.conf').write_text(geometry_text);command.append(str(root/'qa-geometry.conf'))
+        (out/'qa-geometry.conf').write_text(geometry_text);command.append(str(out/'qa-geometry.conf'))
+        # Mask files are named relative to the geometry file.
+        if out!=root:
+            for mask in re.findall(r'^mask_file\s*=\s*"([^"]+)"',geometry_text,re.M):shutil.copyfile(root/mask,out/mask)
     code=subprocess.run(command,env=dict(os.environ,QA_CORRELATIONS='1')).returncode
-    print('Corryvreckan configuration: '+str(root/'analysis'/'corry.conf')+' (in the container)',flush=True)
-    summary(root/'analysis');position_check(root/'analysis')
-    numbers=parsed(root/'analysis')
+    print('Corryvreckan configuration: '+str(out/'analysis'/'corry.conf')+' (in the container)',flush=True)
+    summary(out/'analysis');position_check(out/'analysis')
+    numbers=parsed(out/'analysis')
     write_result('ok' if code==0 else 'failed',id='example-'+raw.stem,origin='page' if args.from_page else 'command',run=raw.name,mode='example',
                  data_events=numbers['progress_events'],data_events_from='analysis progress line',
                  tracks=numbers['tracks'],efficiency=numbers['efficiency'],tiles_off=tiles_off(root/'analysis-geometry.conf'),
+                 tiles_off_ids=tiles_off_ids(root/'analysis-geometry.conf'),
                  histograms='analysis/output/histograms.root')
     settings_summary()
     raise SystemExit(code)
-work=root/'qa'/('run-'+raw.stem+'-'+datetime.now(timezone.utc).strftime('%Y%m%dT%H%M%S')+'-'+uuid.uuid4().hex[:8])
+work=out/'qa'/('run-'+raw.stem+'-'+datetime.now(timezone.utc).strftime('%Y%m%dT%H%M%S')+'-'+uuid.uuid4().hex[:8])
 work.mkdir(parents=True)
 (work/'analysis-geometry.conf').write_text(geometry_text)
 # Mask files of switched-off tiles are named relative to the analysis geometry.
@@ -248,11 +272,11 @@ numbers=parsed(work/'analysis')
 (work/'origin').write_text('page\n' if args.from_page else 'command\n')
 if args.from_page:
     # Results made by the page's refresh: keep the newest few; results of QA run by hand stay.
-    made=sorted((d for d in (root/'qa').iterdir() if (d/'origin').is_file() and (d/'origin').read_text().strip()=='page'),
+    made=sorted((d for d in (out/'qa').iterdir() if (d/'origin').is_file() and (d/'origin').read_text().strip()=='page'),
                 key=lambda d:d.stat().st_mtime_ns,reverse=True)
     for old in made[KEEP_PAGE_RESULTS:]:shutil.rmtree(old,ignore_errors=True)
 write_result('ok' if code==0 else 'failed',id=work.name,origin='page' if args.from_page else 'command',run=raw.name,mode='snapshot',data_events=metadata['data_events'],
              data_events_from='snapshot',tracks=numbers['tracks'],efficiency=numbers['efficiency'],
-             tiles_off=tiles_off(work/'analysis-geometry.conf'),histograms=str((work/'analysis'/'output'/'histograms.root').relative_to(root)))
+             tiles_off=tiles_off(work/'analysis-geometry.conf'),tiles_off_ids=tiles_off_ids(work/'analysis-geometry.conf'),histograms=str((work/'analysis'/'output'/'histograms.root').relative_to(out)))
 settings_summary()
 raise SystemExit(code)

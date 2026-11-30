@@ -39,6 +39,11 @@ KEYS = {'format', 'name', 'device', 'frame_ns', 'anchor_windows', 'output_dir',
         'output', 'socket_port', 'send_buffer_bytes', 'socket_sndbuf_bytes'}
 
 
+def _private(path):
+    # A macOS host directory mounted as the session directory refuses chmod on a socket; the socket still works.
+    try: os.chmod(path,0o600)
+    except OSError: pass
+
 def integer(v, lo, hi):
     return isinstance(v, int) and not isinstance(v, bool) and lo <= v <= hi
 
@@ -463,7 +468,7 @@ class Runner:
     def serve(self):
         listener=socket.socket(socket.AF_UNIX,socket.SOCK_STREAM); bound=False
         try:
-            listener.bind(str(self.ctl_path)); bound=True; os.chmod(self.ctl_path,0o600); listener.listen(); listener.setblocking(False); self.publish()
+            listener.bind(str(self.ctl_path)); bound=True; _private(self.ctl_path); listener.listen(); listener.setblocking(False); self.publish()
             while not self.stop_event.is_set():
                 ready,_,_=select.select([listener],[],[],.001)
                 if ready:

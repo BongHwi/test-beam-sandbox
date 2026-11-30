@@ -49,6 +49,7 @@ The [walkthrough](docs/walkthrough.md) goes on from here: ending the session, th
 - [nestDAQ mode](docs/nestdaq.md): sessions that read the msensors with nestDAQ: setups, the optional trigger board, runs, screens, data, the frame builder and limits.
 - [Alignment](docs/alignment.md): why and how the device positions are found.
 - [Result page](docs/qa-page.md): the browser page.
+- [QA on another computer](docs/qa-computer.md): export the session directory, serve it read-only over rsync, and align and analyze a copy.
 - [Trigger](docs/trigger.md): trigger scintillators and the trigger condition.
 - [msensor](docs/msensor.md): synthetic DUT divided into tiles that can be switched off, and its data and stream formats. Its default tile layout is `6 x 2` tiles of `156 x 444` pixels with pitch `23 x 21` µm.
 - [Automated example](docs/automation.md): a session without the screen, for programs; the states of the status file.

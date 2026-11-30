@@ -31,6 +31,10 @@ The following public sources and versions are fixed by the build. Package-level 
 | Python packages | https://pypi.org/, `docker/base/pip-constraints.lock` |
 | conda packages | https://conda.anaconda.org/conda-forge/, `docker/base/conda-amd64.explicit`, `docker/base/conda-amd64.sha256`, `279` |
 
+## rsync endpoint image
+
+`scripts/build_session.sh --rsync` builds the read-only rsync endpoint image ([QA on another computer](qa-computer.md)) on top of the base image. It installs the Ubuntu 20.04 packages listed in `docker/rsync/apt-packages.lock`: OpenSSH `1:8.2p1-4ubuntu0.13` (BSD licenses) with its libraries, and rsync `3.1.3-8ubuntu0.9` (GPL-3.0-or-later), which includes `rrsync`. Their copyright files are at `/usr/share/doc/<package>/copyright` in the image. `docker/rsync/patch-rrsync.sh` changes `rrsync` for the endpoint.
+
 ## nestDAQ image
 
 The nestDAQ image is built from public sources that the build downloads; this repository contains no copy of them. Redis `8.6.2` and RedisTimeSeries `v8.6.0` are offered by their authors under a choice of RSALv2, SSPLv1 or AGPLv3. `docker/nestdaq/versions.lock` lists every source, its version, its license and where the license text is in the image. Read these licenses before you pass a built image on.
