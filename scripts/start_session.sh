@@ -55,7 +55,9 @@ start_in_container() {
     docker exec "$container_id" python -m session_setup.start /tmp/session-run
   fi
 }
-if ! docker cp "$layout/." "$container_id:/tmp/session-run" || ! docker start "$container_id" >/dev/null || ! start_in_container; then
+# docker cp keeps the host owner and modes of the layout files; make them readable for a read-only copy.
+if ! docker cp "$layout/." "$container_id:/tmp/session-run" || ! docker start "$container_id" >/dev/null \
+   || ! docker exec "$container_id" chmod -R a+rX /tmp/session-run || ! start_in_container; then
   docker rm -f "$container_id" >/dev/null 2>&1 || true
   exit 1
 fi
