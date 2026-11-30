@@ -6,6 +6,10 @@ COPY docker/base/update-index.sh /tmp/update-index.sh
 COPY docker/rsync/apt-packages.lock /tmp/rsync-apt.lock
 RUN bash /tmp/update-index.sh && xargs -r -a /tmp/rsync-apt.lock apt-get install -y --no-install-recommends && \
     rm -rf /var/lib/apt/lists/* /etc/ssh/ssh_host_* && test -x /usr/bin/rrsync
+# The rrsync of rsync 3.1.3 does not know --dirs, which the openrsync client of macOS sends; allow it, like its -d.
+RUN grep -q "^  'no-implied-dirs' => 0,$" /usr/share/rsync/scripts/rrsync && \
+    sed -i "s/^  'no-implied-dirs' => 0,$/  'dirs' => 0,\n  'no-implied-dirs' => 0,/" /usr/share/rsync/scripts/rrsync && \
+    grep -q "^  'dirs' => 0,$" /usr/share/rsync/scripts/rrsync
 RUN useradd --create-home --shell /bin/sh session && usermod -p '*' session && mkdir -p /run/sshd /etc/ssh/session-host-keys && chmod 700 /etc/ssh/session-host-keys
 COPY docker/rsync/sshd_config /etc/ssh/session_sshd_config
 COPY docker/rsync/serve.sh /usr/local/bin/session-rsync-serve
