@@ -49,7 +49,7 @@ nestDAQ 모드에서는 msensor가 노이즈 hit도 내게 할 수 있습니다.
 
 `scripts/session_control.sh NAME nestdaq start|stop|status|qa [--json]`을 사용합니다. `--json` 옵션은 `status`와 `qa`에만 적용하며 `start`와 `stop`은 이미 JSON을 출력합니다. 종료 코드는 성공 0, 실패 1, 거부 2, stop의 drain 미완료 3입니다. 페이지 탭의 Start와 Stop 및 daq-webctl 페이지도 같은 run 제어를 사용합니다. Drain은 STOP 전에 남은 데이터를 보냅니다. 명령과 페이지 탭은 이미 데이터가 있는 run 번호를 거부합니다. daq-webctl의 RUN은 다음 빈 번호로 넘어가지만 새로 고치기 전까지 이전 번호가 보일 수 있습니다. 빔 명령은 `on`, `off`, `beam-status` 그대로이며 다른 EUDAQ 명령은 거부됩니다.
 
-`qa`는 DQM에서 msensor마다 현재 run의 frame, trigger와 hit를 읽고, 나머지 msensor마다 가장 상류 msensor와의 trigger 짝짓기(짝지음, 둘 중 하나에만 있음, 건너뜀), 열과 행의 차이(픽셀), 시계 drift(ppm), 시간 offset(마이크로초)을 읽습니다. `--json`이 없으면 표를 출력합니다. 첫 짝이 생기기 전에도 DQM이 응답하면 0, DQM을 읽을 수 없으면 1을 반환합니다. 페이지의 QA 탭도 같은 숫자를 보여 줍니다.
+`qa`는 DQM에서 msensor마다 현재 run의 frame, trigger와 hit를 읽고, 나머지 msensor마다 가장 상류 msensor와의 trigger 짝짓기(짝지음, 둘 중 하나에만 있음, 건너뜀), 열과 행의 차이(픽셀), 시계 drift(ppm), 시간 offset(마이크로초)을 읽습니다. `--json`이면 `session_id`도 줍니다([자동 실행](automation.md)). `--json`이 없으면 표를 출력합니다. 첫 짝이 생기기 전에도 DQM이 응답하면 0, DQM을 읽을 수 없으면 1을 반환합니다. 페이지의 QA 탭도 같은 숫자를 보여 줍니다.
 
 ## 화면
 

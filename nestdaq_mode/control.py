@@ -167,7 +167,8 @@ def qa():
     hierarchy = get('/h.json')
     children = hierarchy.get('_childs', [])
     sensors = sorted(x['_name'] for x in children if any(c.get('_name') == 'hits_per_frame' for c in x.get('_childs', [])))
-    result = {'dqm':'ok', 'reference':None, 'msensors':[], 'pairs':[]}
+    from session_setup import session_id
+    result = {'dqm':'ok', 'session_id':session_id.read(SESSION_PATH.parent.parent), 'reference':None, 'msensors':[], 'pairs':[]}
     for name in sensors:
         hits = get('/' + name + '/hits_per_frame/root.json')
         triggers = get('/' + name + '/triggers_per_frame/root.json')

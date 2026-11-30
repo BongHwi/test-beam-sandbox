@@ -16,7 +16,7 @@ QA는 정렬된 geometry를 쓰고 어느 정렬을 썼는지 말합니다. 정�
 
 ## 다시 쓰기
 
-`scripts/align_session.sh public-session --save alignment.json`은 결과를 저장합니다. `scripts/start_session.sh --setup FILE --alignment alignment.json`으로 새 세션에 주면 다시 정렬하지 않고 QA를 할 수 있습니다. 저장한 정렬은 장치가 같을 때만 쓰입니다. run 길이, threshold, 끈 타일, 빔을 바꾸어도 유효하지만 장치를 더하거나 빼거나 옮기면 유효하지 않으며, 이때 시작 명령은 이유를 말하고 정렬 없이 시작합니다.
+`scripts/align_session.sh public-session --save alignment.json`은 결과를 저장합니다. `scripts/start_session.sh --setup FILE --alignment alignment.json`으로 새 세션에 주면 다시 정렬하지 않고 QA를 할 수 있습니다. 저장한 정렬은 장치가 같을 때만 쓰입니다. run 길이, threshold, 끈 타일, 빔을 바꾸어도 유효하지만 장치를 더하거나 빼거나 옮기면 유효하지 않으며, 이때 시작 명령은 이유를 말하고 정렬 없이 시작합니다. `alignment.json`의 `session_id`는 정렬을 만든 세션을 가리키며, 다른 세션이 그 정렬을 써도 바뀌지 않습니다.
 
 ## 다시 정렬해야 할 때
 

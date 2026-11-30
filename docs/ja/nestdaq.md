@@ -49,7 +49,7 @@ nestDAQ モードでは msensor にノイズ hit も出させることができ�
 
 `scripts/session_control.sh NAME nestdaq start|stop|status|qa [--json]` を使います。`--json` オプションは `status` と `qa` にのみ適用し、`start` と `stop` は既に JSON を出力します。終了コードは成功が 0、失敗が 1、拒否が 2、stop の drain 未完了が 3 です。ページタブの Start と Stop および daq-webctl ページも同じ run 制御を使います。Drain は STOP の前に残りのデータを送ります。コマンドとページタブは既にデータのある run 番号を拒否します。daq-webctl の RUN は次の空き番号に移りますが、更新まで古い番号を表示することがあります。ビームコマンドは `on`、`off`、`beam-status` のままで、他の EUDAQ コマンドは拒否されます。
 
-`qa` は DQM から msensor ごとに現在の run の frame、trigger、hit を読み、ほかの msensor ごとに最も上流の msensor との trigger の対応づけ（対応あり、二つのうち片方のみ、飛ばした数）、列と行のずれ（ピクセル）、時計の drift（ppm）、時刻のずれ（マイクロ秒）を読みます。`--json` がなければ表を表示します。最初の対ができる前でも DQM が応答すれば 0、DQM を読めなければ 1 を返します。ページの QA タブも同じ数値を表示します。
+`qa` は DQM から msensor ごとに現在の run の frame、trigger、hit を読み、ほかの msensor ごとに最も上流の msensor との trigger の対応づけ（対応あり、二つのうち片方のみ、飛ばした数）、列と行のずれ（ピクセル）、時計の drift（ppm）、時刻のずれ（マイクロ秒）を読みます。`--json` のときは `session_id` も出力します（[自動実行](automation.md)）。`--json` がなければ表を表示します。最初の対ができる前でも DQM が応答すれば 0、DQM を読めなければ 1 を返します。ページの QA タブも同じ数値を表示します。
 
 ## 画面
 

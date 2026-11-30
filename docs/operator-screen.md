@@ -200,9 +200,10 @@ Each QA writes `/tmp/session-run/qa/latest.json` (the last QA) in the session co
 - `tracks`: the tracks reconstructed, or `null` when the analysis reported none.
 - `efficiency`: one entry per DUT with `dut` (analysis name), `percent` (%), `plus` and `minus` (upper and lower error, %), `matched` and `total` (tracks with an associated hit and all tracks counted). Empty without a DUT.
 - `alignment.id`: the alignment used; `alignment` is `null` without one.
+- `session_id`: the id of the session that made the result, as in `session.json` ([automation](automation.md)); `null` in a session directory without `session.json`.
 - `position_warning`: present only when QA finds that the devices seem to have moved since the alignment.
 
-With `not_aligned`, `latest.json` has only `format`, `status`, `started_utc`, `finished_utc` and `alignment` (`null`) of these items. With `ok` and `failed` it has all of them, `position_warning` only when it applies; with `failed`, `tracks` can be `null` and `efficiency` empty. Each line of `history.jsonl` has `format`, `id`, `run`, `data_events`, `tracks`, `efficiency`, `started_utc` and `finished_utc`. Other items of the two files may change. The QA command prints the same lines as before, and the result page reads these files.
+With `not_aligned`, `latest.json` has only `format`, `status`, `session_id`, `started_utc`, `finished_utc` and `alignment` (`null`) of these items. With `ok` and `failed` it has all of them, `position_warning` only when it applies; with `failed`, `tracks` can be `null` and `efficiency` empty. Each line of `history.jsonl` has `format`, `session_id`, `id`, `run`, `data_events`, `tracks`, `efficiency`, `started_utc` and `finished_utc`. Other items of the two files may change. The QA command prints the same lines as before, and the result page reads these files.
 
 ## Running Corryvreckan yourself
 

@@ -49,6 +49,7 @@ docker rm -f public-session
 - `set`, `end-producer`, `stall`, `throttle`, `error_flood`, `fault`, `rc-freeze`는 성공에 `0`, 잘못된 값이나 없는 프로세스, 시작되지 않은 정체, throttle 또는 error flood, 걸거나 해제하지 못한 fault, 멈추지 못하거나 다시 움직이게 하지 못한 RunControl에 `1`, 잘못된 인수나 모르는 항목에 `2`를 반환합니다.
 - `command-history.jsonl`에는 `format`, `seq`, `utc`, `monotonic_ns`, `kind`, `id`와 변경한 `section`, `item`, `value`, `previous` 또는 `producer`, `pid`, `signal`, `ended`가 있습니다. `stall`, `throttle`, `error_flood`, `fault`, `fault_cancel`, `rc_freeze`, `rc_freeze_cancel`의 필드는 [운영자 화면 설명](operator-screen.md)에 있습니다. 빔 rate의 `set`은 `section`이 `beam`입니다.
 - `run<number>.conf`는 그 run을 위해 읽은 설정을 보존합니다.
+- 세션 디렉터리의 `session.json`에는 `format`(`1`), `session_id`, `created_utc`가 있습니다. 세션 id는 UTC 시작 시각과 임의의 16진수 여섯 자리로, 예를 들면 `20261130T021200Z-1a2b3c`이며 세션을 시작할 때마다 새로 정해집니다. QA 파일 `qa/latest.json`과 `qa/history.jsonl`, `alignment.json`, `nestdaq qa --json`도 이 값을 `session_id`로 적으므로, 다른 곳에 복사한 결과도 어느 세션 것인지 알 수 있습니다.
 - QA의 `settings_changed`는 셋업 파일과 다른 항목이며 같으면 빈 목록, 사용할 수 없으면 `null`입니다.
 
 ## 기다리기와 멈추기
