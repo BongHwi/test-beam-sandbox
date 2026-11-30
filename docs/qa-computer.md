@@ -17,23 +17,23 @@ scripts/start_session.sh --setup configs/setups/default.ini --name public-sessio
 
 The volume or directory must be new or empty; a new session needs a new one. The session container still runs without a network, and the session behaves as without `--export`. On Linux the files in a host directory belong to the container's user, root. Removing the container keeps the volume; remove it with `docker volume rm public-session-data`.
 
-The directory holds `run<N>.raw`, `run<N>.conf`, `a.conf`, `status.json`, `setup.json`, `session.json`, `analysis-geometry.conf` with the mask files of switched-off tiles (`<NAME>-tiles-off.txt`), `beam-runs.jsonl`, `session-mode`, `command-history.jsonl`, `alignment/` and `qa/`. The sockets `control.sock` and `source.sock` are used only inside the container; leave them out of a copy (`--exclude '*.sock'` below).
+The directory holds, among other files, `run<N>.raw`, `run<N>.conf`, `a.conf`, `status.json`, `setup.json`, `session.json`, `analysis-geometry.conf` with the mask files of switched-off tiles (`<NAME>-tiles-off.txt`), `beam-runs.jsonl`, `session-mode`, `command-history.jsonl`, `alignment/` and `qa/`. Sockets (`control.sock`, `source.sock` and, in the nestDAQ mode, `nestdaq/*.ctl`) are used only inside the container; leave them out of a copy (`--exclude '*.sock' --exclude '*.ctl'` below).
 
 Another container on the DAQ computer can mount it read-only, by the volume or directory (`-v public-session-data:/session:ro`) or through the session container (`--volumes-from public-session:ro`, mounted at `/tmp/session-run`).
 
 ## Read-only rsync endpoint
 
-The endpoint is a separate container with sshd, the session directory mounted read-only, and one account, `session`, whose keys can only run `rrsync -ro`: copying from the session directory works; writing, a shell and forwarding are refused. Build its image once and start it for a session started with `--export`:
+The endpoint is a separate container with sshd, the session directory mounted read-only, and one account, `session`, whose keys can only run `rrsync -ro`: copying from the session directory works; paths outside it, writing, a shell and forwarding are refused. `rrsync` of rsync 3.1.3 is changed for this: it accepts `--dirs` of the macOS rsync client, refuses `--files-from`, and checks every path after wildcard expansion (`docker/rsync/patch-rrsync.sh`). Build its image once and start it for a session started with `--export`:
 
 ```bash
 scripts/build_session.sh --rsync
 scripts/serve_session.sh public-session --key ~/.ssh/qa_computer.pub [--port 2222] [--address 0.0.0.0]
 ```
 
-`--key` is a file with one or more public keys of the QA computer. The command prints the host key fingerprint to compare on the first connection; the host key is kept in the volume `session-rsync-host-keys`, so it stays the same for later sessions. On the QA computer:
+`--key` is a file with one or more public keys of the QA computer, one plain key per line without options. The command prints the host key fingerprint to compare on the first connection; the host key is kept in the volume `session-rsync-host-keys`, so it stays the same for later sessions. On the QA computer:
 
 ```bash
-rsync -a --delete --exclude '*.sock' -e 'ssh -p 2222' session@DAQ_HOST: ./session-copy/
+rsync -a --delete --exclude '*.sock' --exclude '*.ctl' -e 'ssh -p 2222' session@DAQ_HOST: ./session-copy/
 ```
 
 Repeat the command to bring the copy up to date. A raw file that is still being written is copied as far as it was written; QA and alignment use only its complete events. Stop the endpoint with `scripts/serve_session.sh public-session --stop`; the endpoint container publishes the port, the session container itself stays without a network.

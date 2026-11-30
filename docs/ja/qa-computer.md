@@ -17,23 +17,23 @@ scripts/start_session.sh --setup configs/setups/default.ini --name public-sessio
 
 ボリュームまたはディレクトリは新しいか空でなければならず、新しいセッションには新しいものが必要です。セッションコンテナは引き続きネットワークなしで動き、セッションは `--export` なしのときと同じように動作します。Linux ではホストのディレクトリのファイルの所有者はコンテナのユーザーである root です。コンテナを削除してもボリュームは残るので、`docker volume rm public-session-data` で削除します。
 
-ディレクトリには `run<N>.raw`、`run<N>.conf`、`a.conf`、`status.json`、`setup.json`、`session.json`、`analysis-geometry.conf` とオフのタイルの mask ファイル（`<NAME>-tiles-off.txt`）、`beam-runs.jsonl`、`session-mode`、`command-history.jsonl`、`alignment/`、`qa/` があります。ソケット `control.sock` と `source.sock` はコンテナの中でだけ使うので、コピーからは外します（下の `--exclude '*.sock'`）。
+ディレクトリにはほかのファイルとともに `run<N>.raw`、`run<N>.conf`、`a.conf`、`status.json`、`setup.json`、`session.json`、`analysis-geometry.conf` とオフのタイルの mask ファイル（`<NAME>-tiles-off.txt`）、`beam-runs.jsonl`、`session-mode`、`command-history.jsonl`、`alignment/`、`qa/` があります。ソケット（`control.sock`、`source.sock`、nestDAQ モードの `nestdaq/*.ctl`）はコンテナの中でだけ使うので、コピーからは外します（下の `--exclude '*.sock' --exclude '*.ctl'`）。
 
 DAQ コンピューターの別のコンテナはこのディレクトリを読み取り専用でマウントできます。ボリュームまたはディレクトリで（`-v public-session-data:/session:ro`）、またはセッションコンテナを通して（`--volumes-from public-session:ro`、`/tmp/session-run` にマウント）マウントします。
 
 ## 読み取り専用の rsync エンドポイント
 
-エンドポイントは sshd が動く別のコンテナです。セッションディレクトリを読み取り専用でマウントし、アカウントは `session` 一つで、その鍵では `rrsync -ro` しか実行できません。セッションディレクトリからのコピーはでき、書き込み、シェル、フォワーディングは拒否されます。イメージを一度ビルドし、`--export` で開始したセッションに対してエンドポイントを開始します。
+エンドポイントは sshd が動く別のコンテナです。セッションディレクトリを読み取り専用でマウントし、アカウントは `session` 一つで、その鍵では `rrsync -ro` しか実行できません。セッションディレクトリからのコピーはでき、その外のパス、書き込み、シェル、フォワーディングは拒否されます。そのために rsync 3.1.3 の `rrsync` を変更しています。macOS の rsync クライアントの `--dirs` を受け付け、`--files-from` を拒否し、ワイルドカードを展開した後のすべてのパスを検査します（`docker/rsync/patch-rrsync.sh`）。イメージを一度ビルドし、`--export` で開始したセッションに対してエンドポイントを開始します。
 
 ```bash
 scripts/build_session.sh --rsync
 scripts/serve_session.sh public-session --key ~/.ssh/qa_computer.pub [--port 2222] [--address 0.0.0.0]
 ```
 
-`--key` は QA コンピューターの公開鍵を一つ以上含むファイルです。コマンドは最初の接続で照合するホスト鍵のフィンガープリントを表示します。ホスト鍵はボリューム `session-rsync-host-keys` に残り、後のセッションでも同じです。QA コンピューターでは次のようにします。
+`--key` は QA コンピューターの公開鍵を一つ以上含むファイルで、一行にオプションなしの鍵を一つずつ書きます。コマンドは最初の接続で照合するホスト鍵のフィンガープリントを表示します。ホスト鍵はボリューム `session-rsync-host-keys` に残り、後のセッションでも同じです。QA コンピューターでは次のようにします。
 
 ```bash
-rsync -a --delete --exclude '*.sock' -e 'ssh -p 2222' session@DAQ_HOST: ./session-copy/
+rsync -a --delete --exclude '*.sock' --exclude '*.ctl' -e 'ssh -p 2222' session@DAQ_HOST: ./session-copy/
 ```
 
 同じコマンドをもう一度実行するとコピーが最新になります。書き込み中の raw ファイルは書かれたところまでコピーされ、QA とアライメントはそのうち完全なイベントだけを使います。エンドポイントは `scripts/serve_session.sh public-session --stop` で止めます。ポートを公開するのはエンドポイントのコンテナで、セッションコンテナはネットワークなしのままです。

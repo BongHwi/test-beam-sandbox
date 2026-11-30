@@ -19,8 +19,11 @@ run_outside() {
   mkdir -p "$out" || return 1
   out=$(cd "$out" && pwd)
   [[ "$source" != "$out" ]] || { echo '--out must differ from the session directory' >&2; return 2; }
-  # The image's files need not be readable by other users, so the module runs as root; the results are then
-  # given to the user who runs the command.
+  # The image's files need not be readable by other users, so the module runs as root; only the files it
+  # writes are then given to the user who runs the command.
   docker run --rm --network none -v "$source:/session:ro" -v "$out:/out" -e OWNER="$(id -u):$(id -g)" "$image" \
-    sh -c 'python -m "$@" --session-dir /session --out /out; code=$?; chown -R "$OWNER" /out; exit $code' sh "$@"
+    sh -c 'python -m "$@" --session-dir /session --out /out; code=$?
+           for made in /out/qa /out/alignment /out/alignment-work /out/analysis /out/qa-geometry.conf /out/*-tiles-off.txt; do
+             if [ -e "$made" ]; then chown -R "$OWNER" "$made"; fi
+           done; exit $code' sh "$@"
 }

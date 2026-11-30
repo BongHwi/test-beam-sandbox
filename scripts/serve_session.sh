@@ -45,8 +45,8 @@ for _ in $(seq 50); do
   [[ $(docker inspect -f '{{.State.Running}}' "$server") == true ]] || break
   sleep 0.2
 done
-if [[ $(docker inspect -f '{{.State.Running}}' "$server") != true ]]; then
+if [[ -z "$line" || $(docker inspect -f '{{.State.Running}}' "$server") != true ]]; then
   docker logs "$server" >&2; docker rm -f "$server" >/dev/null 2>&1 || true; exit 1
 fi
 printf 'Endpoint: %s (read-only, port %s)\n%s\n' "$server" "$port" "$line"
-printf "On the QA computer: rsync -a --delete --exclude '*.sock' -e 'ssh -p %s' session@THIS_HOST: ./session-copy/\n" "$port"
+printf "On the QA computer: rsync -a --delete --exclude '*.sock' --exclude '*.ctl' -e 'ssh -p %s' session@THIS_HOST: ./session-copy/\n" "$port"
