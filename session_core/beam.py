@@ -67,6 +67,7 @@ class Beam:
         self.last = record
         self.status_path.parent.mkdir(parents=True, exist_ok=True)
         fd, temporary = tempfile.mkstemp(prefix='.beam-', dir=str(self.status_path.parent))
+        os.fchmod(fd, 0o644)  # readable by a read-only copy (scripts/serve_session.sh)
         try:
             with os.fdopen(fd, 'w', encoding='utf-8') as stream:
                 json.dump(record, stream, separators=(',', ':'))

@@ -1,0 +1,22 @@
+# SPDX-License-Identifier: LGPL-3.0-or-later
+# Only the account "session" may log in, only with a listed key, and the key runs only rrsync -ro (see serve.sh).
+Port 2222
+HostKey /etc/ssh/session-host-keys/ssh_host_ed25519_key
+AllowUsers session
+AuthorizedKeysFile /etc/ssh/session_authorized_keys
+PubkeyAuthentication yes
+PasswordAuthentication no
+ChallengeResponseAuthentication no
+PermitRootLogin no
+UsePAM no
+PermitTTY no
+AllowTcpForwarding no
+AllowAgentForwarding no
+AllowStreamLocalForwarding no
+X11Forwarding no
+PermitTunnel no
+GatewayPorts no
+PermitUserEnvironment no
+PrintMotd no
+Subsystem sftp /bin/false
+LogLevel INFO

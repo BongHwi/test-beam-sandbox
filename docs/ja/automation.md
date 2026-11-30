@@ -49,7 +49,7 @@ docker rm -f public-session
 - `set`、`end-producer`、`stall`、`throttle`、`error_flood`、`fault`、`rc-freeze` は成功時に `0`、不正な値、存在しないプロセス、開始しなかった停滞・throttle・error flood、仕掛けられなかったか解除できなかった fault、止められなかったか再開できなかった RunControl に `1`、不正な引数や不明な項目に `2` を返します。
 - `command-history.jsonl` は `format`、`seq`、`utc`、`monotonic_ns`、`kind`、`id` と、変更した `section`、`item`、`value`、`previous` または `producer`、`pid`、`signal`、`ended` を含みます。`stall`、`throttle`、`error_flood`、`fault`、`fault_cancel`、`rc_freeze`、`rc_freeze_cancel` のフィールドは[オペレーター画面の説明](operator-screen.md)にあります。ビーム rate の `set` は `section` が `beam` です。
 - `run<number>.conf` はその run 用に読み込まれた設定を保存します。
-- セッションディレクトリの `session.json` には `format`（`1`）、`session_id`、`created_utc` があります。セッション id は UTC の開始時刻とランダムな 16 進数 6 桁で、たとえば `20261130T021200Z-1a2b3c` です。セッションを開始するたびに新しくなります。QA のファイル `qa/latest.json` と `qa/history.jsonl`、`alignment.json`、`nestdaq qa --json` もこの値を `session_id` として書くので、ほかの場所にコピーした結果でもどのセッションのものかがわかります。
+- セッションディレクトリの `session.json` には `format`（`1`）、`session_id`、`created_utc` があります。セッション id は UTC の開始時刻とランダムな 16 進数 6 桁で、たとえば `20261130T021200Z-1a2b3c` です。セッションを開始するたびに新しくなります。QA のファイル `qa/latest.json` と `qa/history.jsonl`、`alignment.json`、`nestdaq qa --json` にもこの値が `session_id` として含まれるので、ほかの場所にコピーした結果でもどのセッションのものかがわかります。
 - QA の `settings_changed` はセットアップファイルとの差で、同じなら空のリスト、利用できない場合は `null` です。
 
 ## 待つことと止めること

@@ -9,9 +9,10 @@
 | 무엇 | 켜는 것 | 끄는 것 | 남는 것 |
 |---|---|---|---|
 | 이미지 | `scripts/build_session.sh`(실행되는 것은 없습니다) | | 다시 빌드할 때까지 남습니다 |
-| 세션: 모의 빔과 셋업 파일의 DAQ가 든 컨테이너 하나; EUDAQ 모드에서는 RunControl, producer, data collector | `scripts/start_session.sh` | `docker rm -f NAME` | 지우기 전에 `docker cp`로 꺼내지 않은 출력은 없어집니다 |
+| 세션: 모의 빔과 셋업 파일의 DAQ가 든 컨테이너 하나; EUDAQ 모드에서는 RunControl, producer, data collector | `scripts/start_session.sh` | `docker rm -f NAME` | 지우기 전에 `docker cp`로 꺼내지 않은 출력은 없어집니다. `--export`로 시작한 세션은 예외입니다 |
 | nestDAQ 모드의 nestDAQ 프로세스: 컨테이너의 `NESTDAQ` tmux 세션에 있는 Redis, daq-webctl, SlowDash, msensor 실행기, trigger 보드 실행기(`trigger_board = on`일 때), 입력 장치, FileSink와 DQM | `scripts/start_session.sh` | `docker rm -f NAME` | 컨테이너의 `/tmp/session-run/nestdaq/data/`에 저장된 파일은 복사하지 않으면 함께 없어집니다 |
 | nestDAQ run | `scripts/session_control.sh NAME nestdaq start` | `scripts/session_control.sh NAME nestdaq stop` | |
+| 내보낸 세션 디렉터리의 읽기 전용 rsync 엔드포인트 | `scripts/serve_session.sh NAME --key FILE` | `scripts/serve_session.sh NAME --stop` | 볼륨 `session-rsync-host-keys`의 호스트 키 |
 | 빔 | `scripts/session_control.sh NAME on`(세션은 빔이 꺼진 채 시작합니다) | `scripts/session_control.sh NAME off` | |
 | 페이지 서버: 컨테이너 밖, 이 컴퓨터의 프로세스 | `scripts/qa_page.sh` | `scripts/qa_page.sh --stop` | 세션을 지워도 계속 돕니다 |
 
@@ -27,8 +28,9 @@
 | 세션 | `scripts/start_session.sh` | 셋업 파일로 세션을 시작합니다 |
 | 세션 | `scripts/attach_session.sh` | 도는 세션의 RunControl 화면(EUDAQ 모드) 또는 msensor 실행기(nestDAQ 모드)를 다시 보여 줍니다 |
 | 빔과 run | `scripts/session_control.sh` | 빔을 켜고 끄며 상태를 보여 줍니다; EUDAQ 모드에서는 run을 멈추고 되풀이하고 끝내고 다음 run의 설정과 빔 rate를 바꾸고 응답하지 않는 producer를 끝내며, 연습용으로 run 안에서 msensor와 ALPIDE 평면을 정체시키거나 느리게 하거나, msensor가 오류를 되풀이해 보고하게 하거나, 다음 configure가 실패하게 하거나, RunControl을 잠시 멈춥니다; nestDAQ 모드에서는 run을 시작하고 멈추며 DQM 숫자를 출력합니다 |
-| 분석 | `scripts/align_session.sh` | 분석 geometry를 데이터에 맞춥니다(EUDAQ 모드) |
-| 분석 | `scripts/analyze_session.sh` | 현재 run이나 닫힌 run의 QA를 합니다(EUDAQ 모드) |
+| 분석 | `scripts/align_session.sh` | 분석 geometry를 데이터에 맞춥니다(EUDAQ 모드). `--session-dir`도 받습니다 |
+| 분석 | `scripts/analyze_session.sh` | 현재 run이나 닫힌 run의 QA를 합니다(EUDAQ 모드). `--session-dir`을 주면 복사한 세션 디렉터리에서 QA를 합니다([다른 컴퓨터에서 QA](qa-computer.md)) |
+| 분석 | `scripts/serve_session.sh` | 내보낸 세션 디렉터리를 rsync와 ssh를 통해 읽기 전용으로 제공합니다 |
 | 데이터 | `python3 -m nestdaq_mode.extract` | nestDAQ 모드에서 저장한 파일에서 각 msensor와 trigger 보드의 msraw stream을 추출합니다 |
 | 데이터 | `python3 -m nestdaq_mode.framebuilder` | 추출한 stream이나 저장한 파일에서 주기 trigger마다 시간 frame을 만듭니다(trigger 보드) |
 | 결과 페이지 | `scripts/qa_page.sh` | 페이지 서버를 켜고 끕니다 |

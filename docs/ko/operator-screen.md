@@ -199,6 +199,8 @@ QA는 실행할 때마다 세션 컨테이너의 `/tmp/session-run/qa/latest.jso
 - `data_events`: 분석한 완료된 data event 수(유한 예제는 마지막 분석 진행 줄의 수).
 - `tracks`: 재구성한 track 수. 분석이 알리지 않으면 `null`.
 - `efficiency`: DUT마다 하나씩, `dut`(분석 이름), `percent`(%), `plus`와 `minus`(위아래 오차, %), `matched`와 `total`(hit가 연결된 track 수와 센 track 수). DUT가 없으면 비어 있습니다.
+- `tiles_off`: 끈 타일이 있는 DUT마다 텍스트 한 줄씩이며, QA가 출력하는 그대로 `Tiles off in NAME (not counted in its efficiency): T, T`입니다. 끈 타일이 없으면 비어 있습니다.
+- `tiles_off_ids`: 같은 타일을 DUT의 분석 이름(예: `MSENSOR_3`)을 키로, 끈 타일 번호의 오름차순 목록을 값으로 하는 객체로 적은 것입니다. 번호는 [msensor 안내](msensor.md)를 따르며, 끈 타일이 없으면 `{}`입니다. 이 타일은 `analysis-geometry.conf`의 DUT 섹션에도 `# tiles off: T, T` 줄과 mask 파일 `NAME-tiles-off.txt`로 나옵니다.
 - `alignment.id`: 쓴 정렬. 정렬이 없으면 `alignment`는 `null`입니다.
 - `session_id`: 결과를 만든 세션의 id로, `session.json`의 값과 같습니다([자동 실행](automation.md)). `session.json`이 없는 세션 디렉터리에서는 `null`입니다.
 - `position_warning`: 정렬 뒤 장치가 움직인 것 같다고 QA가 볼 때만 있습니다.
