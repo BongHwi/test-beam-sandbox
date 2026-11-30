@@ -30,7 +30,7 @@
 | ビームと run | `scripts/session_control.sh` | ビームをオンとオフにして状態を表示します; EUDAQ モードでは run を止め、繰り返し、終え、次の run の設定とビーム rate を変更し、応答しなくなった producer を終了し、練習用に run 内で msensor と ALPIDE プレーンを停滞させたり遅くしたり、msensor にエラーを繰り返し報告させたり、次の configure を失敗させたり、RunControl をしばらく止めたりします; nestDAQ モードでは run を開始し、止め、DQM の数値を表示します |
 | 解析 | `scripts/align_session.sh` | 解析のジオメトリをデータに合わせます（EUDAQ モード）。`--session-dir` も受け付けます |
 | 解析 | `scripts/analyze_session.sh` | 現在の run か閉じた run の QA をします（EUDAQ モード）。`--session-dir` を付けるとコピーしたセッションディレクトリで行います（[別のコンピューターでの QA](qa-computer.md)） |
-| 解析 | `scripts/serve_session.sh` | 書き出したセッションディレクトリを rsync と ssh で読み取り専用で提供します |
+| 解析 | `scripts/serve_session.sh` | 書き出したセッションディレクトリを rsync と ssh 経由で読み取り専用として提供します |
 | データ | `python3 -m nestdaq_mode.extract` | nestDAQ モードで保存したファイルから各 msensor と trigger ボードの msraw stream を抽出します |
 | データ | `python3 -m nestdaq_mode.framebuilder` | 抽出した stream または保存したファイルから、周期 trigger ごとの時間 frame を作ります（trigger ボード） |
 | 結果ページ | `scripts/qa_page.sh` | ページサーバーを起動し、止めます |

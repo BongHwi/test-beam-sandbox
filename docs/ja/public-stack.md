@@ -33,7 +33,7 @@ EUDAQ v2.8.1 は https://github.com/eudaq/eudaq の commit `bfe26c7b73844344b2cb
 
 ## rsync エンドポイントのイメージ
 
-`scripts/build_session.sh --rsync` はベースイメージの上に読み取り専用 rsync エンドポイントのイメージを加えます（[別のコンピューターでの QA](qa-computer.md)）。`docker/rsync/apt-packages.lock` の Ubuntu 20.04 パッケージをインストールします: OpenSSH `1:8.2p1-4ubuntu0.13`（BSD ライセンス）とそのライブラリ、`rrsync` を含む rsync `3.1.3-8ubuntu0.9`（GPL-3.0-or-later）です。著作権ファイルはイメージの `/usr/share/doc/<package>/copyright` にあります。
+`scripts/build_session.sh --rsync` はベースイメージの上に読み取り専用 rsync エンドポイントのイメージもビルドします（[別のコンピューターでの QA](qa-computer.md)）。`docker/rsync/apt-packages.lock` の Ubuntu 20.04 パッケージをインストールします: OpenSSH `1:8.2p1-4ubuntu0.13`（BSD ライセンス）とそのライブラリ、`rrsync` を含む rsync `3.1.3-8ubuntu0.9`（GPL-3.0-or-later）です。著作権ファイルはイメージの `/usr/share/doc/<package>/copyright` にあります。`docker/rsync/patch-rrsync.sh` がエンドポイント用に `rrsync` を変更します。
 
 ## nestDAQ イメージ
 

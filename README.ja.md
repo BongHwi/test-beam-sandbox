@@ -49,7 +49,7 @@ scripts/analyze_session.sh public-session
 - [nestDAQ モード](docs/ja/nestdaq.md): nestDAQ で msensor を読むセッションのセットアップ、trigger ボード（任意）、run、画面、データ、frame builder、制約。
 - [アライメント](docs/ja/alignment.md): デバイスの位置をなぜ、どう求めるか。
 - [結果ページ](docs/ja/qa-page.md): ブラウザのページ。
-- [別のコンピューターでの QA](docs/ja/qa-computer.md): セッションディレクトリを書き出し、rsync で読み取り専用で提供し、コピーでアライメントと解析を行います。
+- [別のコンピューターでの QA](docs/ja/qa-computer.md): セッションディレクトリを書き出し、rsync 経由で読み取り専用として提供し、コピーに対してアライメントと解析を行います。
 - [trigger](docs/ja/trigger.md): trigger シンチレーターと trigger 条件。
 - [msensor](docs/ja/msensor.md): オフにできるタイルに分かれた合成 DUT と、そのデータ形式およびストリーム形式。既定のタイル配置は `6 x 2` タイル、タイルごとに `156 x 444` ピクセル、ピッチ `23 x 21` µm です。
 - [自動実行の例](docs/ja/automation.md): プログラム向けの、画面なしで動くセッション、および状態ファイルの状態。

@@ -33,7 +33,7 @@ The following public sources and versions are fixed by the build. Package-level 
 
 ## rsync endpoint image
 
-`scripts/build_session.sh --rsync` adds the image of the read-only rsync endpoint ([QA on another computer](qa-computer.md)) on top of the base image. It installs the Ubuntu 20.04 packages of `docker/rsync/apt-packages.lock`: OpenSSH `1:8.2p1-4ubuntu0.13` (BSD licenses) with its libraries, and rsync `3.1.3-8ubuntu0.9` (GPL-3.0-or-later), which includes `rrsync`. Their copyright files are in `/usr/share/doc/<package>/copyright` of the image.
+`scripts/build_session.sh --rsync` builds the read-only rsync endpoint image ([QA on another computer](qa-computer.md)) on top of the base image. It installs the Ubuntu 20.04 packages listed in `docker/rsync/apt-packages.lock`: OpenSSH `1:8.2p1-4ubuntu0.13` (BSD licenses) with its libraries, and rsync `3.1.3-8ubuntu0.9` (GPL-3.0-or-later), which includes `rrsync`. Their copyright files are at `/usr/share/doc/<package>/copyright` in the image. `docker/rsync/patch-rrsync.sh` changes `rrsync` for the endpoint.
 
 ## nestDAQ image
 

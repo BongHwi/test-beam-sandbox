@@ -31,9 +31,9 @@ EUDAQ v2.8.1은 https://github.com/eudaq/eudaq 의 commit `bfe26c7b73844344b2cbf
 | Python packages | https://pypi.org/, `docker/base/pip-constraints.lock` |
 | conda packages | https://conda.anaconda.org/conda-forge/, `docker/base/conda-amd64.explicit`, `docker/base/conda-amd64.sha256`, `279` |
 
-## rsync 끝점 이미지
+## rsync 엔드포인트 이미지
 
-`scripts/build_session.sh --rsync`는 기본 이미지 위에 읽기 전용 rsync 끝점의 이미지를 더합니다([다른 컴퓨터에서 QA](qa-computer.md)). `docker/rsync/apt-packages.lock`의 Ubuntu 20.04 패키지를 설치합니다: OpenSSH `1:8.2p1-4ubuntu0.13`(BSD 라이선스)과 그 라이브러리, `rrsync`가 들어 있는 rsync `3.1.3-8ubuntu0.9`(GPL-3.0-or-later)입니다. 저작권 파일은 이미지의 `/usr/share/doc/<package>/copyright`에 있습니다.
+`scripts/build_session.sh --rsync`는 기본 이미지 위에 읽기 전용 rsync 엔드포인트 이미지를 추가로 빌드합니다([다른 컴퓨터에서 QA](qa-computer.md)). `docker/rsync/apt-packages.lock`의 Ubuntu 20.04 패키지를 설치합니다: OpenSSH `1:8.2p1-4ubuntu0.13`(BSD 라이선스)과 그 라이브러리, `rrsync`가 들어 있는 rsync `3.1.3-8ubuntu0.9`(GPL-3.0-or-later)입니다. 저작권 파일은 이미지의 `/usr/share/doc/<package>/copyright`에 있습니다. `docker/rsync/patch-rrsync.sh`가 엔드포인트용으로 `rrsync`를 고칩니다.
 
 ## nestDAQ 이미지
 
