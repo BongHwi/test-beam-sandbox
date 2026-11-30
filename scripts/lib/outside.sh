@@ -19,6 +19,8 @@ run_outside() {
   mkdir -p "$out" || return 1
   out=$(cd "$out" && pwd)
   [[ "$source" != "$out" ]] || { echo '--out must differ from the session directory' >&2; return 2; }
-  # Results belong to the user who runs the command, not to root.
-  docker run --rm --network none --user "$(id -u):$(id -g)" -e HOME=/tmp -v "$source:/session:ro" -v "$out:/out" "$image" python -m "$@" --session-dir /session --out /out
+  # The image's files need not be readable by other users, so the module runs as root; the results are then
+  # given to the user who runs the command.
+  docker run --rm --network none -v "$source:/session:ro" -v "$out:/out" -e OWNER="$(id -u):$(id -g)" "$image" \
+    sh -c 'python -m "$@" --session-dir /session --out /out; code=$?; chown -R "$OWNER" /out; exit $code' sh "$@"
 }
