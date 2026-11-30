@@ -49,6 +49,7 @@ scripts/analyze_session.sh public-session
 - [nestDAQ 모드](docs/ko/nestdaq.md): nestDAQ로 msensor를 읽는 세션의 셋업, trigger 보드(선택 사항), run, 화면, 데이터, frame builder와 한계.
 - [정렬](docs/ko/alignment.md): 장치의 위치를 왜, 어떻게 찾는지.
 - [결과 페이지](docs/ko/qa-page.md): 브라우저 페이지.
+- [다른 컴퓨터에서 QA](docs/ko/qa-computer.md): 세션 디렉터리를 내보내고, rsync로 읽기 전용으로 내주고, 복사본으로 정렬과 분석을 합니다.
 - [trigger](docs/ko/trigger.md): trigger 신틸레이터와 trigger 조건.
 - [msensor](docs/ko/msensor.md): 끌 수 있는 타일로 나뉜 합성 DUT와 데이터·stream 형식. 기본 타일 배치는 `6 x 2` 타일, 타일마다 `156 x 444` 픽셀, pitch `23 x 21` µm입니다.
 - [자동 실행 예](docs/ko/automation.md): 프로그램을 위해 화면 없이 도는 세션과 상태 파일의 상태.

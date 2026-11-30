@@ -2,7 +2,7 @@
 # SPDX-License-Identifier: LGPL-3.0-or-later
 set -euo pipefail
 source "$(dirname "$0")/lib/native_arch.sh"
-layout=''; setup=''; alignment=''; name='public-session'; image='local/public-session:native'; attach=1; example=0; image_given=0
+layout=''; setup=''; alignment=''; name='public-session'; image='local/public-session:native'; attach=1; example=0; image_given=0; export_to=''
 while (($#)); do
   case "$1" in
     --layout) layout=${2:?missing layout directory}; shift 2 ;;
@@ -10,9 +10,10 @@ while (($#)); do
     --alignment) alignment=${2:?missing alignment file}; shift 2 ;;
     --name) name=${2:?missing container name}; shift 2 ;;
     --image) image=${2:?missing image tag}; image_given=1; shift 2 ;;
+    --export) export_to=${2:?missing volume or directory}; shift 2 ;;
     --no-attach) attach=0; shift ;;
     --example) example=1; shift ;;
-    *) echo "usage: $0 (--setup FILE [--alignment FILE] | --layout DIRECTORY) [--name CONTAINER] [--image IMAGE] [--no-attach] [--example]" >&2; exit 2 ;;
+    *) echo "usage: $0 (--setup FILE [--alignment FILE] | --layout DIRECTORY) [--name CONTAINER] [--image IMAGE] [--export VOLUME|DIR] [--no-attach] [--example]" >&2; exit 2 ;;
   esac
 done
 if [[ -n "$setup" && -n "$layout" ]]; then echo 'use either --setup or --layout, not both' >&2; exit 2; fi
@@ -38,7 +39,15 @@ if [[ $image_given == 0 && -f "$layout/daq-mode" ]]; then
 fi
 require_native_image "$image"
 [[ -d "$layout" ]] || { echo 'layout directory is missing' >&2; exit 2; }
-container_id=$(docker create --name "$name" --network none "$image" sleep infinity)
+mount=()
+if [[ -n "$export_to" ]]; then
+  # The session directory lives in a volume or host directory, so other containers and computers can read it.
+  source "$(dirname "$0")/lib/session_dir.sh"
+  export_source=$(session_source "$export_to") || exit 2
+  session_source_empty "$export_source" "$image" || { echo "$export_to already holds files; give a new volume or an empty directory" >&2; exit 2; }
+  mount=(-v "$export_source:/tmp/session-run")
+fi
+container_id=$(docker create --name "$name" --network none ${mount[@]+"${mount[@]}"} "$image" sleep infinity)
 start_in_container() {
   if [[ $example == 1 ]]; then
     docker exec "$container_id" python -m session_setup.start /tmp/session-run --example
@@ -52,6 +61,7 @@ if ! docker cp "$layout/." "$container_id:/tmp/session-run" || ! docker start "$
 fi
 if [[ -n "$setup" ]]; then rm -rf "$layout"; trap - EXIT; fi
 printf 'Container: %s\n' "$name"
+if [[ -n "$export_to" ]]; then printf 'Session directory: %s\n' "$export_source"; fi
 if [[ $attach == 1 && -t 0 && -t 1 ]]; then
   exec "$(dirname "$0")/attach_session.sh" "$name"
 fi

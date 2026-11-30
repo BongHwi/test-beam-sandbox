@@ -199,6 +199,8 @@ Each QA writes `/tmp/session-run/qa/latest.json` (the last QA) in the session co
 - `data_events`: the complete data events analyzed (for the finite example, the count of the last analysis progress line).
 - `tracks`: the tracks reconstructed, or `null` when the analysis reported none.
 - `efficiency`: one entry per DUT with `dut` (analysis name), `percent` (%), `plus` and `minus` (upper and lower error, %), `matched` and `total` (tracks with an associated hit and all tracks counted). Empty without a DUT.
+- `tiles_off`: one text line per DUT with switched-off tiles, `Tiles off in NAME (not counted in its efficiency): T, T`, as QA prints it; empty when no tile is off.
+- `tiles_off_ids`: the same tiles as an object from the analysis name of the DUT (for example `MSENSOR_3`) to its switched-off tile numbers in ascending order, numbered as in the [msensor guide](msensor.md); `{}` when no tile is off. The tiles also appear in `analysis-geometry.conf` as a line `# tiles off: T, T` in the DUT's section, with the mask file `NAME-tiles-off.txt`.
 - `alignment.id`: the alignment used; `alignment` is `null` without one.
 - `session_id`: the id of the session that made the result, as in `session.json` ([automation](automation.md)); `null` in a session directory without `session.json`.
 - `position_warning`: present only when QA finds that the devices seem to have moved since the alignment.

@@ -199,6 +199,8 @@ QA は実行のたびにセッションのコンテナーの `/tmp/session-run/q
 - `data_events`: 解析した完全なデータイベントの数（有限の例は最後の解析進行行の数）。
 - `tracks`: 再構成したトラックの数。解析が報告しない場合は `null`。
 - `efficiency`: DUT ごとに一つ、`dut`（解析名）、`percent`（%）、`plus` と `minus`（上下の誤差、%）、`matched` と `total`（ヒットが結び付いたトラックの数と数えたトラックの数）。DUT がなければ空です。
+- `tiles_off`: オフのタイルがある DUT ごとに一行のテキストで、QA が表示するとおりの `Tiles off in NAME (not counted in its efficiency): T, T` です。オフのタイルがなければ空です。
+- `tiles_off_ids`: 同じタイルを、DUT の解析名（例: `MSENSOR_3`）からオフのタイル番号の昇順のリストへのオブジェクトとして書いたものです。番号は [msensor の説明](msensor.md) に従い、オフのタイルがなければ `{}` です。これらのタイルは `analysis-geometry.conf` の DUT のセクションにも `# tiles off: T, T` の行と mask ファイル `NAME-tiles-off.txt` として現れます。
 - `alignment.id`: 使ったアライメント。アライメントがなければ `alignment` は `null` です。
 - `session_id`: 結果を作ったセッションの id で、`session.json` の値と同じです（[自動実行](automation.md)）。`session.json` のないセッションディレクトリでは `null` です。
 - `position_warning`: アライメントの後にデバイスが動いたようだと QA が判断したときだけあります。

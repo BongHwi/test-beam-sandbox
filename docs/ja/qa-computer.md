@@ -1,0 +1,58 @@
+[English](../qa-computer.md) | [Korean](../ko/qa-computer.md) | [Japanese](../ja/qa-computer.md)
+
+# 別のコンピューターでの QA
+
+テストビームでは DAQ コンピューターが raw ファイルを書き、別の QA コンピューターがその rsync コピーを解析します。DAQ コンピューターは読まれるだけです。サンドボックスも同じように分けられます。セッションは一台のコンピューターで動かし、アライメントと QA は別のコンピューターでセッションディレクトリのコピーに対して行います。どちらのコンピューターにも Docker が必要で、QA コンピューターにはフルイメージ（`--acquisition-only` ではない `scripts/build_session.sh`）が必要です。
+
+## セッションディレクトリの書き出し
+
+オプションがなければ、セッションディレクトリ `/tmp/session-run` はセッションコンテナの中にしかありません。`--export` を付けると Docker ボリュームまたはホストのディレクトリに置きます。
+
+```bash
+# 名前付きボリューム（macOS で推奨）。
+scripts/start_session.sh --setup configs/setups/default.ini --name public-session --export public-session-data
+# ホストのディレクトリ: スラッシュを含む値。
+scripts/start_session.sh --setup configs/setups/default.ini --name public-session --export ./session-data
+```
+
+ボリュームまたはディレクトリは新しいか空でなければならず、新しいセッションには新しいものが必要です。セッションコンテナは引き続きネットワークなしで動き、セッションは `--export` なしのときと同じように動作します。Linux ではホストのディレクトリのファイルの所有者はコンテナのユーザーである root です。コンテナを削除してもボリュームは残るので、`docker volume rm public-session-data` で削除します。
+
+ディレクトリには `run<N>.raw`、`run<N>.conf`、`a.conf`、`status.json`、`setup.json`、`session.json`、`analysis-geometry.conf` とオフのタイルの mask ファイル（`<NAME>-tiles-off.txt`）、`beam-runs.jsonl`、`session-mode`、`command-history.jsonl`、`alignment/`、`qa/` があります。ソケット `control.sock` と `source.sock` はコンテナの中でだけ使います。
+
+DAQ コンピューターの別のコンテナはこのディレクトリを読み取り専用でマウントできます。ボリュームまたはディレクトリで（`-v public-session-data:/session:ro`）、またはセッションコンテナを通して（`--volumes-from public-session:ro`、`/tmp/session-run` にマウント）マウントします。
+
+## 読み取り専用の rsync エンドポイント
+
+エンドポイントは sshd が動く別のコンテナです。セッションディレクトリを読み取り専用でマウントし、アカウントは `session` 一つで、その鍵では `rrsync -ro` しか実行できません。セッションディレクトリからのコピーはでき、書き込み、シェル、フォワーディングは拒否されます。イメージを一度ビルドし、`--export` で開始したセッションに対してエンドポイントを開始します。
+
+```bash
+scripts/build_session.sh --rsync
+scripts/serve_session.sh public-session --key ~/.ssh/qa_computer.pub [--port 2222] [--address 0.0.0.0]
+```
+
+`--key` は QA コンピューターの公開鍵を一つ以上含むファイルです。コマンドは最初の接続で照合するホスト鍵のフィンガープリントを表示します。ホスト鍵はボリューム `session-rsync-host-keys` に残り、後のセッションでも同じです。QA コンピューターでは次のようにします。
+
+```bash
+rsync -a --delete -e 'ssh -p 2222' session@DAQ_HOST: ./session-copy/
+```
+
+同じコマンドをもう一度実行するとコピーが最新になります。書き込み中の raw ファイルは書かれたところまでコピーされ、QA とアライメントはそのうち完全なイベントだけを使います。エンドポイントは `scripts/serve_session.sh public-session --stop` で止めます。ポートを公開するのはエンドポイントのコンテナで、セッションコンテナはネットワークなしのままです。
+
+## コピーでのアライメントと QA
+
+```bash
+scripts/align_session.sh --session-dir ./session-copy [--out ./session-copy-qa] [--run NUMBER] [--save alignment.json]
+scripts/analyze_session.sh --session-dir ./session-copy [--out ./session-copy-qa] [--run NUMBER | --list] [--alignment alignment.json]
+```
+
+各コマンドはフルイメージでネットワークなしのコンテナを起動し、コピーを読み取り専用でマウントして、`alignment/` と `qa/` を出力ディレクトリに書きます。出力ディレクトリの既定はコピーのパスに `-qa` を付けたものです。コピー自体は変わらないので、`rsync --delete` が結果を消すことはありません。`--session-dir` にはボリューム名も指定できます。QA は出力ディレクトリのアライメントを先に使い、なければセッションディレクトリのものを使います。コピーではアライメントはイベントが増えるのを待たず、コピーされたままの run を使います。結果ページ（`--page`）にはセッションコンテナが必要です。コンテナの中ではモジュールも同じオプションを受け付けます: `python -m session_setup.analyze --session-dir DIR --out DIR`、`python -m session_setup.align --session-dir DIR --out DIR`。
+
+QA は `analysis-geometry.conf` とその mask ファイル、`setup.json`、raw ファイルとその `run<N>.conf`、`beam-runs.jsonl`（変更された設定を示すための run ごとのビームレート）、`session-mode`、`session.json`、あれば `alignment/alignment.json` を読みます。アライメントは同じファイルと `status.json` を読みます。`a.conf` は次の run の設定なので読みません。
+
+## アライメントの再利用
+
+アライメントには 1 イベントあたり約 10 ms かかります。同じセットアップの後のセッションはアライメントを再利用できます。隠れた位置のずれは `offset_draw` と各デバイス自身の取り付けで決まるので、そのセットアップのどのセッションでも同じです。`--save FILE` でアライメントを保存し、`scripts/start_session.sh --alignment FILE` または `scripts/analyze_session.sh --session-dir DIR --alignment FILE` に渡します。デバイスが同じときだけ使われます（[アライメント](alignment.md)）。`offset_draw` も変えないでください。変えるとデバイスの一覧はそのままでデバイスが動きます。
+
+## セッション id とオフのタイル
+
+`session.json` にはセッション id があり、QA の結果とアライメントはこの値を `session_id` として書きます（[自動実行](automation.md)）。QA の結果はオフのタイルを `tiles_off` と `tiles_off_ids` に書きます（[操作画面ガイド](operator-screen.md)）。

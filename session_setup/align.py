@@ -3,7 +3,8 @@
 
 Runs Prealignment, then Tracking4D with AlignmentTrackChi2 (reference planes), then
 DUTAssociation with AlignmentDUTResidual (DUTs), on a complete-event snapshot of a run.
-The result replaces /tmp/session-run/alignment only when every step succeeded.
+The result replaces alignment/ of the output directory (the session directory unless --out is given) only when
+every step succeeded.
 """
 import argparse
 from datetime import datetime, timezone
@@ -20,7 +21,9 @@ import uuid
 from session_setup import aligned, session_id
 from session_setup.setupfile import geometry_fingerprint
 
-root = Path('/tmp/session-run')
+LIVE = Path('/tmp/session-run')
+root = LIVE  # the session directory that is read
+out = LIVE  # where alignment/ is written
 WAIT_EVENTS = 3000
 WAIT_SECONDS = 300
 MIN_TRACKS = 100
@@ -97,7 +100,15 @@ def histograms(path, references, duts):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--run', help='EUDAQ run number to use; defaults to the current or latest run')
+    parser.add_argument('--session-dir', default=str(LIVE), help='session directory to read, e.g. a copy on another computer')
+    parser.add_argument('--out', help='directory for alignment/; defaults to the session directory')
     args = parser.parse_args()
+    global root, out
+    root = Path(args.session_dir)
+    out = Path(args.out) if args.out else root
+    if not root.is_dir():
+        fail(f'the session directory is missing: {root}')
+    out.mkdir(parents=True, exist_ok=True)
     if shutil.which('corry') is None:
         fail('Corryvreckan is not installed in this acquisition-only image')
     nominal_path = root / 'analysis-geometry.conf'
@@ -111,7 +122,8 @@ def main():
         fail(f'{len(references)} reference plane(s); alignment needs tracks from at least 3')
     min_hits = max(3, min(5, len(references) - 1))
     state, events = collector_events()
-    if args.run is None and state not in ('TERMINATED', 'STOPPED') and (state != 'RUNNING' or (events or 0) < WAIT_EVENTS):
+    # Only the session container sees its run grow; a copy is used as it is.
+    if root.resolve() == LIVE and args.run is None and state not in ('TERMINATED', 'STOPPED') and (state != 'RUNNING' or (events or 0) < WAIT_EVENTS):
         # A session that is starting or running: wait for enough data in its current run.
         print(f'Waiting for {WAIT_EVENTS} data events in the current run (now {events or 0}) ...', flush=True)
         end = time.monotonic() + WAIT_SECONDS
@@ -124,7 +136,7 @@ def main():
     raw = choose_raw(args.run)
     started = time.monotonic()
     ident = datetime.now(timezone.utc).strftime('%Y%m%dT%H%M%S') + '-' + uuid.uuid4().hex[:6]
-    work = root / 'alignment-work' / ident
+    work = out / 'alignment-work' / ident
     work.mkdir(parents=True)
     for line in nominal.splitlines():
         match = re.match(r'\s*mask_file\s*=\s*"([^"]+)"', line)
@@ -184,11 +196,11 @@ def main():
                           'Tracking4D (spatial cut 200um) + DUTAssociation (300um) + AlignmentDUTResidual '
                           '(4 iterations, x and y only)'],
               'geometry': result_geometry}
-    staged = root / ('.alignment-' + ident)
+    staged = out / ('.alignment-' + ident)
     staged.mkdir()
     (staged / 'alignment.json').write_text(json.dumps(result, indent=2) + '\n')
     (staged / 'aligned-geometry.conf').write_text(result_geometry)
-    old = root / 'alignment'
+    old = out / 'alignment'
     # The work folder is removed below; its Corryvreckan configuration files stay with the result, with their
     # paths pointing to the copies.
     (staged / 'corryvreckan').mkdir()

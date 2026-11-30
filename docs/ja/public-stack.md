@@ -31,6 +31,10 @@ EUDAQ v2.8.1 は https://github.com/eudaq/eudaq の commit `bfe26c7b73844344b2cb
 | Python packages | https://pypi.org/, `docker/base/pip-constraints.lock` |
 | conda packages | https://conda.anaconda.org/conda-forge/, `docker/base/conda-amd64.explicit`, `docker/base/conda-amd64.sha256`, `279` |
 
+## rsync エンドポイントのイメージ
+
+`scripts/build_session.sh --rsync` はベースイメージの上に読み取り専用 rsync エンドポイントのイメージを加えます（[別のコンピューターでの QA](qa-computer.md)）。`docker/rsync/apt-packages.lock` の Ubuntu 20.04 パッケージをインストールします: OpenSSH `1:8.2p1-4ubuntu0.13`（BSD ライセンス）とそのライブラリ、`rrsync` を含む rsync `3.1.3-8ubuntu0.9`（GPL-3.0-or-later）です。著作権ファイルはイメージの `/usr/share/doc/<package>/copyright` にあります。
+
 ## nestDAQ イメージ
 
 nestDAQ イメージはビルド時にダウンロードする公開ソースから作られ、このリポジトリにはそのコピーはありません。Redis `8.6.2` と RedisTimeSeries `v8.6.0` は作者によって RSALv2、SSPLv1、AGPLv3 からの選択で提供されています。`docker/nestdaq/versions.lock` には各ソース、バージョン、ライセンス、イメージ内のライセンス本文の場所が記載されています。ビルドしたイメージを渡す前にこれらのライセンスを読んでください。

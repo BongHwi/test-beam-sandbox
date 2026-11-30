@@ -9,9 +9,10 @@ Processes, scripts and the architecture of the sandbox.
 | What | Started by | Stopped by | What remains |
 |---|---|---|---|
 | Images | `scripts/build_session.sh` (nothing runs) | | they stay until they are built again |
-| Session: one container with the simulated beam and the DAQ of the setup file; in the EUDAQ mode RunControl, producers and data collector | `scripts/start_session.sh` | `docker rm -f NAME` | output not copied out with `docker cp` before removal is lost |
+| Session: one container with the simulated beam and the DAQ of the setup file; in the EUDAQ mode RunControl, producers and data collector | `scripts/start_session.sh` | `docker rm -f NAME` | output not copied out with `docker cp` before removal is lost, unless the session was started with `--export` |
 | nestDAQ processes in the nestDAQ mode: Redis, daq-webctl, SlowDash, msensor runners, trigger board runner (when `trigger_board = on`), input devices, FileSink and DQM in the `NESTDAQ` tmux session of the container | `scripts/start_session.sh` | `docker rm -f NAME` | stored files in `/tmp/session-run/nestdaq/data/` of the container, lost with it unless copied out |
 | nestDAQ run | `scripts/session_control.sh NAME nestdaq start` | `scripts/session_control.sh NAME nestdaq stop` | |
+| Read-only rsync endpoint of an exported session directory | `scripts/serve_session.sh NAME --key FILE` | `scripts/serve_session.sh NAME --stop` | the host key, in the volume `session-rsync-host-keys` |
 | Beam | `scripts/session_control.sh NAME on` (a session starts with the beam off) | `scripts/session_control.sh NAME off` | |
 | Page server: a process on this computer, outside the container | `scripts/qa_page.sh` | `scripts/qa_page.sh --stop` | it keeps running when the session is removed |
 
@@ -27,8 +28,9 @@ Processes, scripts and the architecture of the sandbox.
 | Session | `scripts/start_session.sh` | start a session from a setup file |
 | Session | `scripts/attach_session.sh` | show the RunControl screen (EUDAQ mode) or the msensor runners (nestDAQ mode) of a running session again |
 | Beam and run | `scripts/session_control.sh` | turn the beam on and off and show the status; in the EUDAQ mode stop, repeat or terminate runs, change settings and the beam rate for the next run, end a stalled producer, and, for practice, stall or throttle msensors and ALPIDE planes within a run, make an msensor report repeated errors, make the next configure fail, or freeze RunControl for a while; in the nestDAQ mode start and stop runs and print the DQM numbers |
-| Analysis | `scripts/align_session.sh` | align the analysis geometry with the data (EUDAQ mode) |
-| Analysis | `scripts/analyze_session.sh` | QA of the current run or of a closed run (EUDAQ mode) |
+| Analysis | `scripts/align_session.sh` | align the analysis geometry with the data (EUDAQ mode); also with `--session-dir` |
+| Analysis | `scripts/analyze_session.sh` | QA of the current run or of a closed run (EUDAQ mode); with `--session-dir`, of a copied session directory ([QA on another computer](qa-computer.md)) |
+| Analysis | `scripts/serve_session.sh` | serve an exported session directory read-only over rsync and ssh |
 | Data | `python3 -m nestdaq_mode.extract` | extract the msraw streams of each msensor and the trigger board from a file stored in the nestDAQ mode |
 | Data | `python3 -m nestdaq_mode.framebuilder` | build time frames at the periodic triggers from extracted streams or a stored file (trigger board) |
 | Result page | `scripts/qa_page.sh` | start and stop the page server |
