@@ -28,7 +28,8 @@ if args.list:
 # The result page reads a structured copy of what QA prints: qa/latest.json and qa/history.jsonl.
 STARTED=datetime.now(timezone.utc).isoformat()
 # format: the version of the documented items of both files; it changes only when their meaning changes.
-RESULT={'format':1,'status':None,'started_utc':STARTED,'settings_changed':None}
+from session_setup import session_id
+RESULT={'format':1,'status':None,'session_id':session_id.read(root),'started_utc':STARTED,'settings_changed':None}
 KEEP_PAGE_RESULTS=3
 
 def write_result(status,**values):
@@ -36,7 +37,7 @@ def write_result(status,**values):
     RESULT.update(values,status=status,finished_utc=datetime.now(timezone.utc).isoformat())
     temporary=qa/'.latest.json.tmp';temporary.write_text(json.dumps(RESULT,indent=2)+'\n');temporary.replace(qa/'latest.json')
     if status=='ok':
-        keep=('format','id','origin','started_utc','finished_utc','run','data_events','tracks','efficiency','settings_changed')
+        keep=('format','session_id','id','origin','started_utc','finished_utc','run','data_events','tracks','efficiency','settings_changed')
         with (qa/'history.jsonl').open('a') as out:out.write(json.dumps({k:RESULT.get(k) for k in keep})+'\n')
 
 def parsed(analysis):

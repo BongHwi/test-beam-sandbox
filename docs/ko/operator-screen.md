@@ -200,9 +200,10 @@ QA는 실행할 때마다 세션 컨테이너의 `/tmp/session-run/qa/latest.jso
 - `tracks`: 재구성한 track 수. 분석이 알리지 않으면 `null`.
 - `efficiency`: DUT마다 하나씩, `dut`(분석 이름), `percent`(%), `plus`와 `minus`(위아래 오차, %), `matched`와 `total`(hit가 연결된 track 수와 센 track 수). DUT가 없으면 비어 있습니다.
 - `alignment.id`: 쓴 정렬. 정렬이 없으면 `alignment`는 `null`입니다.
+- `session_id`: 결과를 만든 세션의 id로, `session.json`의 값과 같습니다([자동 실행](automation.md)). `session.json`이 없는 세션 디렉터리에서는 `null`입니다.
 - `position_warning`: 정렬 뒤 장치가 움직인 것 같다고 QA가 볼 때만 있습니다.
 
-`not_aligned`이면 `latest.json`에는 이 항목 가운데 `format`, `status`, `started_utc`, `finished_utc`, `alignment`(`null`)만 있습니다. `ok`와 `failed`이면 모두 있고, `position_warning`은 해당할 때만 있습니다. `failed`이면 `tracks`가 `null`이고 `efficiency`가 비어 있을 수 있습니다. `history.jsonl`의 줄마다 `format`, `id`, `run`, `data_events`, `tracks`, `efficiency`, `started_utc`, `finished_utc`가 있습니다. 두 파일의 다른 항목은 바뀔 수 있습니다. QA 명령은 전과 같은 줄을 출력하고, 결과 페이지는 이 파일들을 읽습니다.
+`not_aligned`이면 `latest.json`에는 이 항목 가운데 `format`, `status`, `session_id`, `started_utc`, `finished_utc`, `alignment`(`null`)만 있습니다. `ok`와 `failed`이면 모두 있고, `position_warning`은 해당할 때만 있습니다. `failed`이면 `tracks`가 `null`이고 `efficiency`가 비어 있을 수 있습니다. `history.jsonl`의 줄마다 `format`, `session_id`, `id`, `run`, `data_events`, `tracks`, `efficiency`, `started_utc`, `finished_utc`가 있습니다. 두 파일의 다른 항목은 바뀔 수 있습니다. QA 명령은 전과 같은 줄을 출력하고, 결과 페이지는 이 파일들을 읽습니다.
 
 ## Corryvreckan을 직접 실행하기
 

@@ -17,7 +17,7 @@ import sys
 import time
 import uuid
 
-from session_setup import aligned
+from session_setup import aligned, session_id
 from session_setup.setupfile import geometry_fingerprint
 
 root = Path('/tmp/session-run')
@@ -174,7 +174,7 @@ def main():
         after = aligned.millimetres(found[name]['position'])
         corrections[name] = [round((after[i] - before[i]) * 1000, 1) for i in (0, 1)]
     seconds = round(time.monotonic() - started, 1)
-    result = {'format': 'session-alignment/1', 'id': ident, 'created_utc': datetime.now(timezone.utc).isoformat(),
+    result = {'format': 'session-alignment/1', 'id': ident, 'session_id': session_id.read(root), 'created_utc': datetime.now(timezone.utc).isoformat(),
               'run': raw.name, 'data_events': data_events, 'fingerprint': geometry_fingerprint(nominal),
               'positions': found, 'reference_planes': references, 'duts': duts,
               'corrections_um': corrections, 'tracks_per_event_before': checks['before']['tracks_per_event'],
