@@ -17,7 +17,7 @@ scripts/start_session.sh --setup configs/setups/default.ini --name public-sessio
 
 볼륨이나 디렉터리는 새것이거나 비어 있어야 하며, 새 세션에는 새 볼륨이나 디렉터리가 필요합니다. 세션 컨테이너는 여전히 네트워크 없이 돌고, 세션은 `--export`가 없을 때와 똑같이 동작합니다. Linux에서 호스트 디렉터리의 파일 소유자는 컨테이너 사용자인 root입니다. 컨테이너를 지워도 볼륨은 남으니 `docker volume rm public-session-data`로 지웁니다.
 
-디렉터리에는 `run<N>.raw`, `run<N>.conf`, `a.conf`, `status.json`, `setup.json`, `session.json`, `analysis-geometry.conf`와 끈 타일의 mask 파일(`<NAME>-tiles-off.txt`), `beam-runs.jsonl`, `session-mode`, `command-history.jsonl`, `alignment/`, `qa/`가 있습니다. 소켓 `control.sock`과 `source.sock`은 컨테이너 안에서만 씁니다.
+디렉터리에는 `run<N>.raw`, `run<N>.conf`, `a.conf`, `status.json`, `setup.json`, `session.json`, `analysis-geometry.conf`와 끈 타일의 mask 파일(`<NAME>-tiles-off.txt`), `beam-runs.jsonl`, `session-mode`, `command-history.jsonl`, `alignment/`, `qa/`가 있습니다. 소켓 `control.sock`과 `source.sock`은 컨테이너 안에서만 쓰므로 복사본에서는 뺍니다(아래 `--exclude '*.sock'`).
 
 DAQ 컴퓨터의 다른 컨테이너는 이 디렉터리를 읽기 전용으로 붙일 수 있습니다. 볼륨이나 디렉터리로 붙이거나(`-v public-session-data:/session:ro`), 세션 컨테이너를 통해 붙입니다(`--volumes-from public-session:ro`, `/tmp/session-run`에 붙음).
 
@@ -33,7 +33,7 @@ scripts/serve_session.sh public-session --key ~/.ssh/qa_computer.pub [--port 222
 `--key`는 QA 컴퓨터의 공개 키가 한 개 이상 든 파일입니다. 명령은 처음 접속할 때 비교할 호스트 키 지문을 출력합니다. 호스트 키는 볼륨 `session-rsync-host-keys`에 남아 이후 세션에서도 같습니다. QA 컴퓨터에서는 다음과 같이 합니다.
 
 ```bash
-rsync -a --delete -e 'ssh -p 2222' session@DAQ_HOST: ./session-copy/
+rsync -a --delete --exclude '*.sock' -e 'ssh -p 2222' session@DAQ_HOST: ./session-copy/
 ```
 
 같은 명령을 다시 실행하면 복사본이 최신이 됩니다. 아직 쓰이는 raw 파일은 쓰인 데까지 복사되며, QA와 정렬은 그 가운데 완전한 이벤트만 씁니다. 끝점은 `scripts/serve_session.sh public-session --stop`으로 멈춥니다. 포트를 여는 것은 끝점 컨테이너이고, 세션 컨테이너는 계속 네트워크 없이 돕니다.

@@ -17,7 +17,7 @@ scripts/start_session.sh --setup configs/setups/default.ini --name public-sessio
 
 ボリュームまたはディレクトリは新しいか空でなければならず、新しいセッションには新しいものが必要です。セッションコンテナは引き続きネットワークなしで動き、セッションは `--export` なしのときと同じように動作します。Linux ではホストのディレクトリのファイルの所有者はコンテナのユーザーである root です。コンテナを削除してもボリュームは残るので、`docker volume rm public-session-data` で削除します。
 
-ディレクトリには `run<N>.raw`、`run<N>.conf`、`a.conf`、`status.json`、`setup.json`、`session.json`、`analysis-geometry.conf` とオフのタイルの mask ファイル（`<NAME>-tiles-off.txt`）、`beam-runs.jsonl`、`session-mode`、`command-history.jsonl`、`alignment/`、`qa/` があります。ソケット `control.sock` と `source.sock` はコンテナの中でだけ使います。
+ディレクトリには `run<N>.raw`、`run<N>.conf`、`a.conf`、`status.json`、`setup.json`、`session.json`、`analysis-geometry.conf` とオフのタイルの mask ファイル（`<NAME>-tiles-off.txt`）、`beam-runs.jsonl`、`session-mode`、`command-history.jsonl`、`alignment/`、`qa/` があります。ソケット `control.sock` と `source.sock` はコンテナの中でだけ使うので、コピーからは外します（下の `--exclude '*.sock'`）。
 
 DAQ コンピューターの別のコンテナはこのディレクトリを読み取り専用でマウントできます。ボリュームまたはディレクトリで（`-v public-session-data:/session:ro`）、またはセッションコンテナを通して（`--volumes-from public-session:ro`、`/tmp/session-run` にマウント）マウントします。
 
@@ -33,7 +33,7 @@ scripts/serve_session.sh public-session --key ~/.ssh/qa_computer.pub [--port 222
 `--key` は QA コンピューターの公開鍵を一つ以上含むファイルです。コマンドは最初の接続で照合するホスト鍵のフィンガープリントを表示します。ホスト鍵はボリューム `session-rsync-host-keys` に残り、後のセッションでも同じです。QA コンピューターでは次のようにします。
 
 ```bash
-rsync -a --delete -e 'ssh -p 2222' session@DAQ_HOST: ./session-copy/
+rsync -a --delete --exclude '*.sock' -e 'ssh -p 2222' session@DAQ_HOST: ./session-copy/
 ```
 
 同じコマンドをもう一度実行するとコピーが最新になります。書き込み中の raw ファイルは書かれたところまでコピーされ、QA とアライメントはそのうち完全なイベントだけを使います。エンドポイントは `scripts/serve_session.sh public-session --stop` で止めます。ポートを公開するのはエンドポイントのコンテナで、セッションコンテナはネットワークなしのままです。
