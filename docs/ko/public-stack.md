@@ -12,7 +12,7 @@
 
 EUDAQ v2.8.1은 https://github.com/eudaq/eudaq 의 commit `bfe26c7b73844344b2cbfa37ab853f2a0cb1f23e`에서 가져옵니다(LGPL-3.0). ITS3 producer와 변환기를 직접 사용합니다. Corryvreckan은 위의 공식 master commit을 사용합니다(MIT).
 
-`docker/base/corry-root-eigen.patch`는 Eigen track 불확도 벡터의 ROOT dictionary를 추가합니다. 11줄을 추가하고 0줄을 삭제합니다. `runcontrol/ITS3RunControl.patch`는 관측과 제어 hook을 추가합니다. 17줄을 추가하고 3줄을 삭제합니다. `runcontrol/ITS3start.patch`는 launcher 옵션, 통합과 listener 준비 확인을 추가합니다. 126줄을 추가하고 10줄을 삭제합니다. 별도의 hook 구현은 `runcontrol/`에 있습니다. ROOT, Ubuntu, conda, Python과 jsoncons의 소스 버전과 digest는 `docker/versions.lock`, `docker/architectures.lock`, `docker/base/` 잠금 파일에 있습니다.
+`docker/base/corry-root-eigen.patch`는 Eigen track 불확도 벡터의 ROOT dictionary를 추가합니다. 11줄을 추가하고 0줄을 삭제합니다. `docker/base/eudaq-command-wakeup.patch`는 EUDAQ command receiver가 깨어날 때마다 큐를 다시 확인하게 합니다. 그래서 1 s 대기가 끝날 무렵 도착한 STATUS 명령에 다음 명령을 기다리지 않고 바로 답합니다. 7줄을 추가하고 6줄을 삭제합니다. 이 버그는 현재 upstream master에도 있습니다. `runcontrol/ITS3RunControl.patch`는 관측과 제어 hook을 추가합니다. 17줄을 추가하고 3줄을 삭제합니다. `runcontrol/ITS3start.patch`는 launcher 옵션, 통합과 listener 준비 확인을 추가합니다. 126줄을 추가하고 10줄을 삭제합니다. 별도의 hook 구현은 `runcontrol/`에 있습니다. ROOT, Ubuntu, conda, Python과 jsoncons의 소스 버전과 digest는 `docker/versions.lock`, `docker/architectures.lock`, `docker/base/` 잠금 파일에 있습니다.
 
 ## 고정 의존성
 

@@ -12,7 +12,7 @@
 
 EUDAQ v2.8.1 は https://github.com/eudaq/eudaq の commit `bfe26c7b73844344b2cbfa37ab853f2a0cb1f23e` から取得します (LGPL-3.0)。ITS3 producer と変換器を直接使います。Corryvreckan は上記の公式 master commit を使用します (MIT)。
 
-`docker/base/corry-root-eigen.patch` は Eigen トラック不確かさベクトルの ROOT dictionary を追加します。11 行追加、0 行削除です。`runcontrol/ITS3RunControl.patch` は観測と制御のフックを追加します。17 行追加、3 行削除です。`runcontrol/ITS3start.patch` はランチャーのオプション、統合、リスナー準備確認を追加します。126 行追加、10 行削除です。独立したフックの実装は `runcontrol/` にあります。ROOT、Ubuntu、conda、Python、jsoncons のソースバージョンと digest は `docker/versions.lock`、`docker/architectures.lock`、`docker/base/` のロックファイルに記載しています。
+`docker/base/corry-root-eigen.patch` は Eigen トラック不確かさベクトルの ROOT dictionary を追加します。11 行追加、0 行削除です。`docker/base/eudaq-command-wakeup.patch` は EUDAQ のコマンドレシーバーが起床するたびにキューを確認し直すようにします。これにより、1 s の待機が終わる直前に届いた STATUS コマンドに、次のコマンドを待たずにすぐ応答します。7 行追加、6 行削除です。このバグは現在の upstream master にも残っています。`runcontrol/ITS3RunControl.patch` は観測と制御のフックを追加します。17 行追加、3 行削除です。`runcontrol/ITS3start.patch` はランチャーのオプション、統合、リスナー準備確認を追加します。126 行追加、10 行削除です。独立したフックの実装は `runcontrol/` にあります。ROOT、Ubuntu、conda、Python、jsoncons のソースバージョンと digest は `docker/versions.lock`、`docker/architectures.lock`、`docker/base/` のロックファイルに記載しています。
 
 ## 固定依存関係
 
