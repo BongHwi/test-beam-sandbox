@@ -8,7 +8,7 @@
 
 ## 창과 조작
 
-공개 launcher는 `rc`(RunControl), `rp`(기준면 producer), `dp`(DUT producer), `sp`(지원 프로세스), `dc`(collector), `log`(로그 출력), `perf`(성능 출력) 창을 만듭니다. `log` 창에서는 공개 EUDAQ log collector가 돌며 RunControl, producer와 collector의 log 줄이 보입니다. run이 시작될 때마다 `RUN #NUMBER is started` 줄이 나오며, 같은 내용은 `EUDAQLog*.log` 파일에 저장되며 이 파일은 `/tmp/session-run`에 있습니다. `perf` 창에서는 `htop`이 돕니다. `Ctrl-b n`과 `Ctrl-b p`로 창을 옮기고 `Ctrl-b 0`으로 RunControl로 돌아가며 `Ctrl-b d`로 화면에서 떨어집니다. RunControl 화면에는 각 프로세스의 연결과 상태, 현재 설정, event 진행 상황이 표시됩니다. producer 줄이나 collector 줄의 event 수는 상태 응답마다, 약 1초에 한 번 바뀝니다. 공개 EUDAQ는 상태 요청에 다음 요청이 올 때에야 답하는 경우가 있어, event 수가 몇 초 동안 그대로였다가 한꺼번에 올랐습니다. `docker/base/eudaq-command-wakeup.patch`가 이를 고칩니다([공개 스택](public-stack.md)). 데이터가 들어오는지 확인하려면 아래의 분석을 다시 실행해 완전한 event 수를 비교합니다.
+공개 launcher는 `rc`(RunControl), `rp`(기준면 producer), `dp`(DUT producer), `sp`(지원 프로세스), `dc`(collector), `log`(로그 출력), `perf`(성능 출력) 창을 만듭니다. `log` 창에서는 공개 EUDAQ log collector가 돌며 RunControl, producer와 collector의 log 줄이 보입니다. run이 시작될 때마다 `RUN #NUMBER is started` 줄이 나오며, 같은 내용은 `EUDAQLog*.log` 파일에 저장되며 이 파일은 `/tmp/session-run`에 있습니다. `perf` 창에서는 `htop`이 돕니다. `Ctrl-b n`과 `Ctrl-b p`로 창을 옮기고 `Ctrl-b 0`으로 RunControl로 돌아가며 `Ctrl-b d`로 화면에서 떨어집니다. RunControl 화면에는 각 프로세스의 연결과 상태, 현재 설정, event 진행 상황이 표시됩니다. producer 줄이나 collector 줄의 event 수는 상태 응답마다, 약 1초에 한 번 바뀝니다. 공개 EUDAQ는 상태 요청에 다음 요청이 올 때에야 답하는 경우가 있어, event 수가 몇 초 동안 그대로였다가 한꺼번에 올랐습니다. `docker/base/eudaq-queue-wakeup.patch`가 이를 고칩니다([공개 스택](public-stack.md)). 데이터가 들어오는지 확인하려면 아래의 분석을 다시 실행해 완전한 event 수를 비교합니다.
 
 `S`는 이 run만 멈추고 다음 run이 곧바로 시작하며, 끝내려면 `T` 다음에 `Q`를 보냅니다.
 

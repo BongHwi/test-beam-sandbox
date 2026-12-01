@@ -71,6 +71,6 @@ scripts/analyze_session.sh public-session
 
 Copyright (C) 2026 Bong-Hwi Lim (CNS, the University of Tokyo)
 
-이 저장소는 `LGPL-3.0-or-later`로 배포합니다. LGPL은 GPL 본문에 조건을 더하는 형태이므로 전문은 [COPYING.LESSER](COPYING.LESSER)와 [COPYING](COPYING)에 있습니다. EUDAQ (`LGPL-3.0`)와 Corryvreckan (`MIT`)은 빌드할 때 받아 오며 이 저장소에는 그 사본이 들어 있지 않습니다. `docker/base/eudaq-command-wakeup.patch`, `runcontrol/ITS3RunControl.patch`, `runcontrol/ITS3start.patch`는 EUDAQ에, `docker/base/corry-root-eigen.patch`는 Corryvreckan에 적용되며, 각 patch에는 적용 대상 소프트웨어의 줄이 들어 있습니다. 결과 페이지는 JSROOT `7.5.2`(`MIT`)로 그리고, 실험 화면의 3D는 그 JSROOT에 든 three.js `r155`(`MIT`)로 그립니다. JSROOT는 세션 이미지에 ROOT와 함께 들어 있으며 페이지 서버가 이미지에서 꺼내 쓰고, 이 저장소에는 그 사본이 없습니다.
+이 저장소는 `LGPL-3.0-or-later`로 배포합니다. LGPL은 GPL 본문에 조건을 더하는 형태이므로 전문은 [COPYING.LESSER](COPYING.LESSER)와 [COPYING](COPYING)에 있습니다. EUDAQ (`LGPL-3.0`)와 Corryvreckan (`MIT`)은 빌드할 때 받아 오며 이 저장소에는 그 사본이 들어 있지 않습니다. `docker/base/eudaq-queue-wakeup.patch`, `runcontrol/ITS3RunControl.patch`, `runcontrol/ITS3start.patch`는 EUDAQ에, `docker/base/corry-root-eigen.patch`는 Corryvreckan에 적용되며, 각 patch에는 적용 대상 소프트웨어의 줄이 들어 있습니다. 결과 페이지는 JSROOT `7.5.2`(`MIT`)로 그리고, 실험 화면의 3D는 그 JSROOT에 든 three.js `r155`(`MIT`)로 그립니다. JSROOT는 세션 이미지에 ROOT와 함께 들어 있으며 페이지 서버가 이미지에서 꺼내 쓰고, 이 저장소에는 그 사본이 없습니다.
 
 nestDAQ 모드에서만 빌드하는 nestDAQ 이미지는 빌드 중 추가 공개 소프트웨어를 내려받습니다. [공개 스택과 소스 버전](docs/ko/public-stack.md)을 참조합니다.
