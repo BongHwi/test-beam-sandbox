@@ -2160,5 +2160,33 @@
       "version": "1:1.2.11.dfsg-2ubuntu1.5",
       "license_path": "/usr/share/doc/zlib1g/copyright"
     }
-  ]
+  ],
+  "session_image_additions": {
+    "note": "Added on top of this base by docker/runcontrol/Dockerfile and docker/setup/Dockerfile; observed in both ARM64 images built from them.",
+    "source_builds": [
+      {
+        "name": "tmux",
+        "version": "3.4",
+        "source": "https://github.com/tmux/tmux/releases/download/3.4/tmux-3.4.tar.gz",
+        "sha256": "551ab8dea0bf505c0ad6b7bb35ef567cdde0ccb84357df142c254f35a23e19aa",
+        "license": "ISC AND BSD-3-Clause",
+        "license_path": [
+          "/usr/local/share/doc/tmux/COPYING",
+          "/usr/local/share/doc/tmux/LICENSE.compat"
+        ]
+      }
+    ],
+    "dpkg_packages": [
+      {
+        "package": "htop",
+        "version": "2.2.0-2build1",
+        "license_path": "/usr/share/doc/htop/copyright"
+      },
+      {
+        "package": "libevent-core-2.1-7",
+        "version": "2.1.11-stable-1",
+        "license_path": "/usr/share/doc/libevent-core-2.1-7/copyright"
+      }
+    ]
+  }
 }
