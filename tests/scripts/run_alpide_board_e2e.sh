@@ -35,7 +35,7 @@ python3 - <<'PY'
 import json,pathlib,sys,subprocess,platform
 p=pathlib.Path('artifacts/virtual-board'); image=subprocess.check_output(['docker','image','inspect','local/virtual-alpide:native','--format','{{.Id}}'],text=True).strip();commit=(__import__('pathlib').Path('SOURCE_REVISION').read_text().strip())
 for i in range(1,15):
- path=p/f'V-E{i}.json'; d=json.loads(path.read_text());d.update(repository_commit=commit,image_id=image,architecture=platform.machine(),input_conditions={'scenario':f'V-E{i}','public_eudaq_commit':'bfe26c7b73844344b2cbfa37ab853f2a0cb1f23e'},criterion='virtual board acceptance criteria; deferred checks are not run')
+ path=p/f'V-E{i}.json'; d=json.loads(path.read_text());d.update(repository_commit=commit,image_id=image,architecture=platform.machine(),input_conditions={'scenario':f'V-E{i}','public_eudaq_commit':'f5b0a1e2f702f3fb74f06be73f5415f9938b9ab2'},criterion='virtual board acceptance criteria; deferred checks are not run')
  path.write_text(json.dumps(d,indent=2,ensure_ascii=False)+'\n')
 r={f'V-E{i}':json.loads((p/f'V-E{i}.json').read_text())['status'] for i in range(1,15)}
 required=[1,2,3,4,5,6,7,8,10,11,13]
