@@ -34,7 +34,7 @@ EUDAQ v2.8.1 は https://github.com/eudaq/eudaq の commit `bfe26c7b73844344b2cb
 
 ## tmux
 
-Ubuntu 20.04 の tmux は 3.0a です。しかし ITS3 launcher が使う libtmux `0.62.0` は tmux 3.2a 以降に対応し、`display-popup` も 3.2 以降が必要です。tmux のクライアントは同じバージョンのサーバーとしか一緒に使えないため、外からセッションを読むコンテナーもイメージと同じ tmux バージョンでなければなりません。そのため RunControl イメージと setup イメージは、別のビルドステージで `docker/tmux/build.sh` により tmux `3.4` のリリース tarball をビルドします。このスクリプトは上の sha256 を確認し、Ubuntu のコンパイラーと `docker/tmux/apt-build.lock` のパッケージでビルドして `/usr/local` にインストールします。イメージにはプログラム、マニュアルページ、ライセンスファイルだけがコピーされ、ビルド用のパッケージは入りません。tmux は ISC ライセンスで、ビルドしたプログラムには BSD-3-Clause のファイル（`compat/getopt.c`、`vis.c`、`unvis.c`）も含まれます。`/usr/local/share/doc/tmux/` に `COPYING` と、これらの告知をまとめた `LICENSE.compat` があります。実行時の tmux は Dockerfile で固定した Ubuntu の `libevent-core-2.1-7` `2.1.11-stable-1` を使います。以前の apt tmux と同じく、`libtinfo` はイメージのライブラリパスから読み込み、そのパスでは conda が先です。
+Ubuntu 20.04 の tmux は 3.0a です。しかし ITS3 ランチャーが使う libtmux `0.62.0` は tmux 3.2a 以降にのみ対応しており、`display-popup` も 3.2 以降が必要です。tmux のクライアントは同じバージョンのサーバーとしか動作しないため、外からセッションを読むコンテナーにもイメージと同じバージョンの tmux が必要です。そのため RunControl イメージと setup イメージは、別のビルドステージで `docker/tmux/build.sh` により リリース tarball から tmux `3.4` をビルドします。このスクリプトは上記の sha256 を確認し、Ubuntu のコンパイラーと `docker/tmux/apt-build.lock` のパッケージでビルドして `/usr/local` にインストールします。イメージにはプログラム、マニュアルページ、ライセンスファイルだけがコピーされ、ビルド用のパッケージは入りません。tmux は ISC ライセンスで、ビルドしたプログラムには BSD-3-Clause のファイル（`compat/getopt.c`、`vis.c`、`unvis.c`）も含まれます。`/usr/local/share/doc/tmux/` に `COPYING` と、これらのファイルのライセンス表示を収めた `LICENSE.compat` があります。tmux は実行時に、Dockerfile で固定した Ubuntu の `libevent-core-2.1-7` `2.1.11-stable-1` を使います。以前の apt tmux と同じく、`libtinfo` は conda が先に来るイメージのライブラリパスから読み込みます。
 
 ## rsync エンドポイントのイメージ
 
