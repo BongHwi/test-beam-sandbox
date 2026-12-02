@@ -28,8 +28,13 @@ The following public sources and versions are fixed by the build. Package-level 
 | Ubuntu | http://ports.ubuntu.com/ubuntu-ports/, `20.04`, `docker/base/apt-packages.lock` |
 | Python, GCC, CMake, Eigen | https://www.python.org/, https://gcc.gnu.org/, https://cmake.org/, https://eigen.tuxfamily.org/, `3.11.6`, `12.3.0`, `3.16.3-1ubuntu1.20.04.1`, `3.3.7-2` |
 | jsoncons | https://github.com/danielaparker/jsoncons, `v1.5.0`, `95a220dff2d927f15e1fe0c7dac2821b7134e4c9` |
+| tmux | https://github.com/tmux/tmux, `3.4`, `sha256:551ab8dea0bf505c0ad6b7bb35ef567cdde0ccb84357df142c254f35a23e19aa`, `docker/tmux/apt-build.lock` |
 | Python packages | https://pypi.org/, `docker/base/pip-constraints.lock` |
 | conda packages | https://conda.anaconda.org/conda-forge/, `docker/base/conda-amd64.explicit`, `docker/base/conda-amd64.sha256`, `279` |
+
+## tmux
+
+Ubuntu 20.04 ships tmux 3.0a, which has no `display-popup` and whose client does not work with a server of another version. The RunControl and setup images therefore build the tmux `3.4` release tarball (ISC) in a separate build stage with `docker/tmux/build.sh`: the script checks the sha256 above, builds with Ubuntu's compiler and the packages in `docker/tmux/apt-build.lock`, and installs into `/usr/local`. Only the program, its manual page and its license (`/usr/local/share/doc/tmux/COPYING`) are copied into the image; the build packages are not. At run time tmux uses Ubuntu's `libevent-core-2.1-7` `2.1.11-stable-1`, pinned in the Dockerfiles.
 
 ## rsync endpoint image
 

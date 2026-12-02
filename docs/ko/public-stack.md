@@ -28,8 +28,13 @@ EUDAQ v2.8.1은 https://github.com/eudaq/eudaq 의 commit `bfe26c7b73844344b2cbf
 | Ubuntu | http://ports.ubuntu.com/ubuntu-ports/, `20.04`, `docker/base/apt-packages.lock` |
 | Python, GCC, CMake, Eigen | https://www.python.org/, https://gcc.gnu.org/, https://cmake.org/, https://eigen.tuxfamily.org/, `3.11.6`, `12.3.0`, `3.16.3-1ubuntu1.20.04.1`, `3.3.7-2` |
 | jsoncons | https://github.com/danielaparker/jsoncons, `v1.5.0`, `95a220dff2d927f15e1fe0c7dac2821b7134e4c9` |
+| tmux | https://github.com/tmux/tmux, `3.4`, `sha256:551ab8dea0bf505c0ad6b7bb35ef567cdde0ccb84357df142c254f35a23e19aa`, `docker/tmux/apt-build.lock` |
 | Python packages | https://pypi.org/, `docker/base/pip-constraints.lock` |
 | conda packages | https://conda.anaconda.org/conda-forge/, `docker/base/conda-amd64.explicit`, `docker/base/conda-amd64.sha256`, `279` |
+
+## tmux
+
+Ubuntu 20.04의 tmux는 3.0a입니다. 3.0a에는 `display-popup`이 없고, tmux 클라이언트는 버전이 다른 서버와 함께 쓸 수 없습니다. 그래서 RunControl 이미지와 setup 이미지는 별도의 빌드 단계에서 `docker/tmux/build.sh`로 tmux `3.4` 릴리스 tarball(ISC)을 빌드합니다. 이 스크립트는 위의 sha256을 확인하고, Ubuntu의 컴파일러와 `docker/tmux/apt-build.lock`의 패키지로 빌드해 `/usr/local`에 설치합니다. 이미지에는 프로그램, 매뉴얼 페이지와 라이선스(`/usr/local/share/doc/tmux/COPYING`)만 복사되고 빌드용 패키지는 들어가지 않습니다. 실행할 때 tmux는 Dockerfile에 고정된 Ubuntu의 `libevent-core-2.1-7` `2.1.11-stable-1`을 씁니다.
 
 ## rsync 엔드포인트 이미지
 

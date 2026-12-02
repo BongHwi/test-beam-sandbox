@@ -1,7 +1,16 @@
-FROM local/public-stack:native
 # SPDX-License-Identifier: LGPL-3.0-or-later
+FROM local/public-stack:native AS tmux
 COPY docker/base/update-index.sh /tmp/update-index.sh
-RUN bash /tmp/update-index.sh && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends tmux=3.0a-2ubuntu0.4 libevent-2.1-7=2.1.11-stable-1 libutempter0=1.1.6-4 htop=2.2.0-2build1 && rm -rf /var/lib/apt/lists/*
+COPY docker/tmux/apt-build.lock docker/tmux/build.sh /tmp/tmux/
+RUN bash /tmp/tmux/build.sh
+FROM local/public-stack:native
+COPY docker/base/update-index.sh /tmp/update-index.sh
+RUN bash /tmp/update-index.sh && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends libevent-core-2.1-7=2.1.11-stable-1 htop=2.2.0-2build1 && rm -rf /var/lib/apt/lists/*
+# tmux 3.4 from the pinned release tarball (docker/tmux/build.sh); Ubuntu 20.04 has only 3.0a, and the build dependencies stay in the build stage.
+COPY --from=tmux /usr/local/bin/tmux /usr/local/bin/tmux
+COPY --from=tmux /usr/local/share/man/man1/tmux.1 /usr/local/share/man/man1/tmux.1
+COPY --from=tmux /usr/local/share/doc/tmux/COPYING /usr/local/share/doc/tmux/COPYING
+RUN ! env -i /usr/bin/ldd /usr/local/bin/tmux | grep -q "not found" && test "$(tmux -V)" = "tmux 3.4"
 # Same as docker/setup/Dockerfile: the public launcher's log and perf window programs.
 RUN test -x /opt/eudaq/bin/euCliLogger && ln -s /opt/eudaq/bin /opt/eudaq-src/bin
 RUN printf '#!/bin/sh\nunset LD_LIBRARY_PATH\nexec /usr/bin/htop "$@"\n' > /usr/local/bin/htop && chmod 755 /usr/local/bin/htop
