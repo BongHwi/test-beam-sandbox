@@ -1,0 +1,10 @@
+bison=2:3.5.1+dfsg-1
+libbison-dev=2:3.5.1+dfsg-1
+m4=1.4.18-4
+libevent-dev=2.1.11-stable-1
+libevent-2.1-7=2.1.11-stable-1
+libevent-core-2.1-7=2.1.11-stable-1
+libevent-extra-2.1-7=2.1.11-stable-1
+libevent-openssl-2.1-7=2.1.11-stable-1
+libevent-pthreads-2.1-7=2.1.11-stable-1
+libncurses-dev=6.2-0ubuntu2.1

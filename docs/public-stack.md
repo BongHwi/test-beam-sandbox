@@ -12,7 +12,7 @@ Build using `scripts/build_session.sh`. EUDAQ is installed in `/opt/eudaq`, with
 
 EUDAQ v2.8.1 is obtained from https://github.com/eudaq/eudaq at commit `bfe26c7b73844344b2cbfa37ab853f2a0cb1f23e` (LGPL-3.0). Its ITS3 producer and converters are used directly. Corryvreckan uses the official master commit stated above (MIT).
 
-`docker/base/corry-root-eigen.patch` adds ROOT dictionaries for the Eigen track uncertainty vector: 11 lines added, 0 deleted. `docker/base/eudaq-queue-wakeup.patch` makes the EUDAQ threads that pass on commands and events check their queue after every wake-up. Without it, a command or event that arrives close to the end of a wait stays in the queue until the next one arrives, so a STATUS request could be answered only at the next request, one second later: 20 lines added, 21 deleted. The bug is also in the current upstream master. `runcontrol/ITS3RunControl.patch` adds observation and control hooks: 17 added, 3 deleted. `runcontrol/ITS3start.patch` adds launcher options, integration and listener readiness checks: 126 added, 10 deleted. The separately maintained hook implementation is in `runcontrol/`. ROOT, Ubuntu, conda, Python and jsoncons source versions and digests are listed in `docker/versions.lock`, `docker/architectures.lock` and `docker/base/` lock files.
+`docker/base/corry-root-eigen.patch` adds ROOT dictionaries for the Eigen track uncertainty vector: 11 lines added, 0 deleted. `docker/base/eudaq-queue-wakeup.patch` makes the EUDAQ threads that pass on commands and events check their queue after every wake-up. Without it, a command or event that arrives close to the end of a wait stays in the queue until the next one arrives, so a STATUS request could be answered only at the next request, one second later: 20 lines added, 21 deleted. The bug is also in the current upstream master. `runcontrol/ITS3RunControl.patch` adds observation and control hooks: 17 added, 3 deleted. `runcontrol/ITS3start.patch` adds launcher options, integration and listener readiness checks: 126 added, 10 deleted. The separately maintained hook implementation is in `runcontrol/`. ROOT, Ubuntu, conda, Python, jsoncons and tmux source versions and digests are listed in `docker/versions.lock`, `docker/architectures.lock`, `docker/base/` lock files and `docker/tmux/apt-build.lock`.
 
 ## Dependency pins
 
@@ -28,8 +28,13 @@ The following public sources and versions are fixed by the build. Package-level 
 | Ubuntu | http://ports.ubuntu.com/ubuntu-ports/, `20.04`, `docker/base/apt-packages.lock` |
 | Python, GCC, CMake, Eigen | https://www.python.org/, https://gcc.gnu.org/, https://cmake.org/, https://eigen.tuxfamily.org/, `3.11.6`, `12.3.0`, `3.16.3-1ubuntu1.20.04.1`, `3.3.7-2` |
 | jsoncons | https://github.com/danielaparker/jsoncons, `v1.5.0`, `95a220dff2d927f15e1fe0c7dac2821b7134e4c9` |
+| tmux | https://github.com/tmux/tmux, `3.4`, `sha256:551ab8dea0bf505c0ad6b7bb35ef567cdde0ccb84357df142c254f35a23e19aa`, `docker/tmux/apt-build.lock` |
 | Python packages | https://pypi.org/, `docker/base/pip-constraints.lock` |
 | conda packages | https://conda.anaconda.org/conda-forge/, `docker/base/conda-amd64.explicit`, `docker/base/conda-amd64.sha256`, `279` |
+
+## tmux
+
+Ubuntu 20.04 ships tmux 3.0a, but libtmux `0.62.0`, which the ITS3 launcher uses, supports only tmux 3.2a or later, and `display-popup` also needs 3.2 or later. A tmux client works only with a server of the same version, so a container that reads the session from outside needs the same tmux version as the image. The RunControl and setup images therefore build tmux `3.4` from the release tarball in a separate build stage with `docker/tmux/build.sh`: the script checks the sha256 above, builds with Ubuntu's compiler and the packages in `docker/tmux/apt-build.lock`, and installs into `/usr/local`. Only the program, its manual page and its license files are copied into the image; the build packages are not. tmux is under the ISC license, and the built program also contains BSD-3-Clause files (`compat/getopt.c`, `vis.c`, `unvis.c`); `/usr/local/share/doc/tmux/` holds `COPYING` and `LICENSE.compat`, which contains the license notices of these files. At run time tmux uses Ubuntu's `libevent-core-2.1-7` `2.1.11-stable-1`, pinned in the Dockerfiles; like the previous apt tmux, it takes `libtinfo` from the image's library path, where conda comes first.
 
 ## rsync endpoint image
 
