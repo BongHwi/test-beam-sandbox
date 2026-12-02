@@ -10,9 +10,9 @@
 
 ## 공개 출처와 변경
 
-EUDAQ는 https://github.com/eudaq/eudaq 의 master commit `f5b0a1e2f702f3fb74f06be73f5415f9938b9ab2`에서 가져옵니다(LGPL-3.0). v2.9.0 다음 commit입니다. ITS3 producer와 변환기를 직접 사용합니다. Corryvreckan은 위의 공식 master commit을 사용합니다(MIT).
+EUDAQ는 https://github.com/eudaq/eudaq 의 master commit `f5b0a1e2f702f3fb74f06be73f5415f9938b9ab2`에서 가져옵니다(LGPL-3.0). 이는 v2.9.0 바로 다음 commit입니다. ITS3 producer와 변환기를 직접 사용합니다. Corryvreckan은 위의 공식 master commit을 사용합니다(MIT).
 
-`docker/base/corry-root-eigen.patch`는 Eigen track 불확도 벡터의 ROOT dictionary를 추가합니다. 11줄을 추가하고 0줄을 삭제합니다. 고정한 EUDAQ commit은 EUDAQ에서 명령과 event를 전달하는 스레드가 깨어날 때마다 큐를 다시 확인하게 합니다([eudaq#828](https://github.com/eudaq/eudaq/pull/828)). 이전 버전에서는 대기가 끝날 무렵 도착한 명령이나 event가 다음 것이 올 때까지 큐에 남았습니다. 그래서 STATUS 요청에 1초 뒤 다음 요청이 올 때에야 답하는 경우가 있었습니다. `runcontrol/ITS3RunControl.patch`는 관측과 제어 hook을 추가합니다. 17줄을 추가하고 3줄을 삭제합니다. `runcontrol/ITS3start.patch`는 launcher 옵션, 통합과 listener 준비 확인을 추가합니다. 126줄을 추가하고 10줄을 삭제합니다. 별도의 hook 구현은 `runcontrol/`에 있습니다. ROOT, Ubuntu, conda, Python, jsoncons와 tmux의 소스 버전과 digest는 `docker/versions.lock`, `docker/architectures.lock`, `docker/base/` 잠금 파일과 `docker/tmux/apt-build.lock`에 있습니다.
+`docker/base/corry-root-eigen.patch`는 Eigen track 불확도 벡터의 ROOT dictionary를 추가합니다. 11줄을 추가하고 0줄을 삭제합니다. 고정한 EUDAQ commit은 명령과 event를 전달하는 스레드가 깨어날 때마다 큐를 다시 확인하게 합니다([eudaq#828](https://github.com/eudaq/eudaq/pull/828)). 이전 버전에서는 대기가 끝날 무렵 도착한 명령이나 event가 다음 것이 올 때까지 큐에 남았습니다. 그래서 STATUS 요청에 1초 뒤 다음 요청이 올 때에야 답하는 경우가 있었습니다. `runcontrol/ITS3RunControl.patch`는 관측과 제어 hook을 추가합니다. 17줄을 추가하고 3줄을 삭제합니다. `runcontrol/ITS3start.patch`는 launcher 옵션, 통합과 listener 준비 확인을 추가합니다. 126줄을 추가하고 10줄을 삭제합니다. 별도의 hook 구현은 `runcontrol/`에 있습니다. ROOT, Ubuntu, conda, Python, jsoncons와 tmux의 소스 버전과 digest는 `docker/versions.lock`, `docker/architectures.lock`, `docker/base/` 잠금 파일과 `docker/tmux/apt-build.lock`에 있습니다.
 
 ## 고정 의존성
 
