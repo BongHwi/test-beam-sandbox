@@ -694,7 +694,10 @@ class Handler(socketserver.StreamRequestHandler):
                 with self.server.session.lock:
                     req = {}
                     try:
-                        req = json.loads(line)
+                        loaded = json.loads(line)
+                        # A request that is not a JSON object is answered like any other bad request.
+                        if not isinstance(loaded, dict): raise ValueError('request is not a JSON object')
+                        req = loaded
                         result = self.server.session.request(req)
                         if req.get('op') == 'join':
                             serial = req['serial']
