@@ -46,7 +46,7 @@ RunControl starts the next run when a run ends, until the sequence is ended with
 
 ![The public RunControl screen of a session: run progress, the producers and the collectors](images/runcontrol-screen.png)
 
-The RunControl screen of a running session. The session uses the [ITS3 RunControl of EUDAQ](https://github.com/eudaq/eudaq/blob/f5b0a1e2f702f3fb74f06be73f5415f9938b9ab2/user/ITS3/python/ITS3RunControl.py). The window keys are in the [operator screen guide](operator-screen.md).
+The RunControl screen of a running session. The session uses the [ITS3 RunControl of EUDAQ](https://github.com/eudaq/eudaq/blob/81fb3959badd4152d88528d3adee2113d01cd668/user/ITS3/python/ITS3RunControl.py). The window keys are in the [operator screen guide](operator-screen.md).
 
 ##### 2. Analyze
 

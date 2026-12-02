@@ -29,7 +29,7 @@ cmd=['python','/opt/eudaq-src/user/ITS3/misc/ITS3start.py',str(root/'init.ini'),
      '--producer-env','SESSION_SOURCE_SOCKET','--producer-env','VIRTUAL_ALPIDE_SOURCE_SOCKET',
      '--producer-env','MSENSOR_SOURCE_CONFIG_JSON','--producer-env','LD_PRELOAD','--producer-env','EUDAQ_TIMING_TRACE','--producer-env','GIT_DIR','--producer-env','GIT_WORK_TREE','--no-attach','--session-geometry',str(root/'geometry.json'),
      '--session-socket',sock,'--session-truth-dir',truth,
-     '--rc-args',f'--one-pass --status-file {root}/status.json --control-socket {root}/control.sock']
+     '--rc-args',f'--single_run --status-file {root}/status.json --control-socket {root}/control.sock']
 # Some standalone and fault fixtures do not install the optional native observer.
 # Avoid passing a missing preload library to their subprocesses.
 if not Path('/tmp/eudaq_timing.so').is_file():

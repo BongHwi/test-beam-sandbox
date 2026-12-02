@@ -80,7 +80,7 @@ if case=='early' and os.environ.get('SESSION_EARLY_TARGET_TRIGGER'):
 cmd=['python','/opt/eudaq-src/user/ITS3/misc/ITS3start.py',str(root/'init.ini'),'--extra-dut','MSENSOR=/opt/public-work/msensor/msensor_producer.py','--rc-address','44000',
      '--producer-env','SESSION_SOURCE_SOCKET','--producer-env','VIRTUAL_ALPIDE_SOURCE_SOCKET','--producer-env','MSENSOR_SOURCE_CONFIG_JSON','--producer-env','LD_PRELOAD','--producer-env','EUDAQ_TIMING_TRACE','--no-attach',
      '--session-geometry',str(root/'geometry.json'),'--session-socket',socket,'--session-truth-dir',str(root/'truth'),'--session-beam-on',
-     '--rc-args',f'--one-pass --status-file {root}/status.json --control-socket {root}/control.sock']
+     '--rc-args',f'--single_run --status-file {root}/status.json --control-socket {root}/control.sock']
 
 # Some standalone and fault fixtures do not install the optional native observer.
 # Avoid passing a missing preload library to their subprocesses.

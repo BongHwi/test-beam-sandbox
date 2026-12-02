@@ -17,7 +17,7 @@ try:
        'loader':str(loader) if loader.exists() else None, 'ldd':ldd.stdout,
        'its3_module':str(P('/opt/eudaq/lib/libeudaq_module_ITS3.so'))}
     ok=(all((m['euCliProducer'],m['corry'],m['loader'],P(m['its3_module']).exists())) and
-        '/opt/eudaq/lib/libeudaq_core' in ldd.stdout and out['source_commit']=='f5b0a1e2f702f3fb74f06be73f5415f9938b9ab2' and out['architecture']==os.environ.get('EXPECTED_MACHINE',os.uname().machine))
+        '/opt/eudaq/lib/libeudaq_core' in ldd.stdout and out['source_commit']=='81fb3959badd4152d88528d3adee2113d01cd668' and out['architecture']==os.environ.get('EXPECTED_MACHINE',os.uname().machine))
     item('a',ok,m,'imports and executable/module files exist, source commit and EUDAQ link match')
 except Exception as e: item('a',False,str(e),'imports and executables available')
 try:

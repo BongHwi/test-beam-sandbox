@@ -10,9 +10,9 @@
 
 ## 公開ソースと変更
 
-EUDAQ は https://github.com/eudaq/eudaq の master commit `f5b0a1e2f702f3fb74f06be73f5415f9938b9ab2` から取得します (LGPL-3.0)。これは v2.9.0 の次の commit です。ITS3 producer と変換器を直接使います。Corryvreckan は上記の公式 master commit を使用します (MIT)。
+EUDAQ は https://github.com/eudaq/eudaq の master commit `81fb3959badd4152d88528d3adee2113d01cd668` から取得します (LGPL-3.0)。これは v2.9.0 から 3 commit 後です。ITS3 producer と変換器を直接使います。Corryvreckan は上記の公式 master commit を使用します (MIT)。
 
-`docker/base/corry-root-eigen.patch` は Eigen トラック不確かさベクトルの ROOT dictionary を追加します。11 行追加、0 行削除です。固定した EUDAQ commit は、コマンドとイベントを受け渡すスレッドが起床するたびにキューを確認し直すようにします（[eudaq#828](https://github.com/eudaq/eudaq/pull/828)）。以前のバージョンでは、待機が終わる直前に届いたコマンドやイベントが次のものが届くまでキューに残っていました。そのため、STATUS 要求に 1 秒後の次の要求が来るまで応答しないことがありました。`runcontrol/ITS3RunControl.patch` は観測と制御のフックを追加します。17 行追加、3 行削除です。`runcontrol/ITS3start.patch` はランチャーのオプション、統合、リスナー準備確認を追加します。126 行追加、10 行削除です。独立したフックの実装は `runcontrol/` にあります。ROOT、Ubuntu、conda、Python、jsoncons、tmux のソースバージョンと digest は `docker/versions.lock`、`docker/architectures.lock`、`docker/base/` のロックファイルと `docker/tmux/apt-build.lock` に記載しています。
+`docker/base/corry-root-eigen.patch` は Eigen トラック不確かさベクトルの ROOT dictionary を追加します。11 行追加、0 行削除です。固定した EUDAQ commit には [eudaq#828](https://github.com/eudaq/eudaq/pull/828) が含まれます。この変更により、コマンドとイベントを受け渡すスレッドが起床するたびにキューを確認し直します。以前のバージョンでは、待機が終わる直前に届いたコマンドやイベントが次のものが届くまでキューに残っていました。そのため、STATUS 要求に 1 秒後の次の要求が来るまで応答しないことがありました。[eudaq#827](https://github.com/eudaq/eudaq/pull/827) も含まれ、ITS3 RunControl の画面を状態ロックの外で更新し、`--single_run` を追加します。`runcontrol/ITS3RunControl.patch` は観測と制御のフックを追加します。14 行追加、3 行削除です。`runcontrol/ITS3start.patch` はランチャーのオプション、統合、リスナー準備確認を追加します。126 行追加、10 行削除です。独立したフックの実装は `runcontrol/` にあります。ROOT、Ubuntu、conda、Python、jsoncons、tmux のソースバージョンと digest は `docker/versions.lock`、`docker/architectures.lock`、`docker/base/` のロックファイルと `docker/tmux/apt-build.lock` に記載しています。
 
 ## 固定依存関係
 

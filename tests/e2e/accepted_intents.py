@@ -8,7 +8,7 @@ for name,value in [('a','first'),('b','second')]:
  (root/(name+'.conf')).write_text(f'[RunControl]\nNEVENTS = 1000000\n[Producer.TEST_0]\nVALUE = {value}\nEUDAQ_DC = direct\n[DataCollector.direct]\nEUDAQ_FW = native\nEUDAQ_FW_PATTERN = /tmp/accepted-intents/run$3R$X\n')
 # The public fixture logs its callbacks in this fixed path.
 fixture=pathlib.Path('/tmp/runcontrol-e2e');fixture.mkdir(exist_ok=True)
-cmd='python -u /opt/eudaq-src/user/ITS3/python/ITS3RunControl.py --address 44003 --ini /tmp/accepted-intents/init.ini --status-file /tmp/accepted-intents/status.json --control-socket /tmp/accepted-intents/control.sock --one-pass'
+cmd='python -u /opt/eudaq-src/user/ITS3/python/ITS3RunControl.py --address 44003 --ini /tmp/accepted-intents/init.ini --status-file /tmp/accepted-intents/status.json --control-socket /tmp/accepted-intents/control.sock --single_run'
 procs=[];requests=[]
 def calls():
  try:return [json.loads(x) for x in (fixture/'calls.jsonl').read_text().splitlines() if x]

@@ -63,7 +63,7 @@ env=dict(os.environ,SESSION_SOURCE_CONFIG_JSON=json.dumps(private), SESSION_SOUR
 cmd=['python','/opt/eudaq-src/user/ITS3/misc/ITS3start.py',str(root/'init.ini'),'--python-exe','/tmp/accepted_python','--extra-dut','MSENSOR=/opt/public-work/msensor/msensor_producer.py','--rc-address','44000',
      '--producer-env','SESSION_SOURCE_SOCKET','--producer-env','VIRTUAL_ALPIDE_SOURCE_SOCKET','--producer-env','MSENSOR_SOURCE_CONFIG_JSON','--no-attach',
      '--session-geometry',str(root/'geometry.json'),'--session-socket',socket,'--session-truth-dir',str(root/'truth'),'--session-beam-on',
-     '--rc-args',f'--one-pass --status-file {root}/status.json --control-socket {root}/control.sock']
+     '--rc-args',f'--single_run --status-file {root}/status.json --control-socket {root}/control.sock']
 try:
     result=subprocess.run(cmd,env=env,capture_output=True,text=True,timeout=20)
     (root/'launcher.log').write_text(result.stdout+result.stderr)

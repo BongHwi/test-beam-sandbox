@@ -25,7 +25,7 @@ try:
     for name,ithr,strobe in [('a',40,20),('b',180,80)]:
         (root/(name+'.conf')).write_text(f'''[RunControl]\nNEVENTS = 6\n[Producer.ALPIDE_plane_0]\nEUDAQ_DC = dc\nEUDAQ_ID = 0\nITHR = {ithr}\nSTROBE_LENGTH = {strobe}\n[DataCollector.dc]\nEUDAQ_ID = 0\nEUDAQ_FW = native\nEUDAQ_FW_PATTERN = /tmp/alpide-e2e/run$3R$X\nDISABLE_PRINT = 1\n''')
     env=dict(os.environ,VIRTUAL_ALPIDE_SOURCE_SOCKET=socket_path)
-    cmd=['python','/opt/eudaq-src/user/ITS3/misc/ITS3start.py',str(init),'--rc-address','44000','--producer-env','VIRTUAL_ALPIDE_SOURCE_SOCKET','--no-attach','--rc-args',f'--one-pass --status-file {root}/status.json']
+    cmd=['python','/opt/eudaq-src/user/ITS3/misc/ITS3start.py',str(init),'--rc-address','44000','--producer-env','VIRTUAL_ALPIDE_SOURCE_SOCKET','--no-attach','--rc-args',f'--single_run --status-file {root}/status.json']
     launch=subprocess.run(cmd,env=env,capture_output=True,text=True,timeout=20);(root/'launch.log').write_text(launch.stdout+launch.stderr)
     if launch.returncode:raise RuntimeError('launcher exit '+str(launch.returncode))
     def finished():

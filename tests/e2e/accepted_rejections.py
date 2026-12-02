@@ -5,7 +5,7 @@ root=pathlib.Path('/tmp/accepted-rejections');root.mkdir(exist_ok=True)
 fixture=pathlib.Path('/tmp/runcontrol-e2e');fixture.mkdir(exist_ok=True)
 (root/'init.ini').write_text('[RunControl]\ndataproducers = TEST_0\nmoreproducers =\nloggers =\ncollectors = direct\nconfigs = /tmp/accepted-rejections/a.conf\n[DataCollector.direct]\n[Producer.TEST_0]\n')
 (root/'a.conf').write_text('[RunControl]\nNEVENTS = 1000000\n[Producer.TEST_0]\nVALUE = first\nEUDAQ_DC = direct\n[DataCollector.direct]\nEUDAQ_FW = native\nEUDAQ_FW_PATTERN = /tmp/accepted-rejections/run$3R$X\n')
-command='python -u /opt/eudaq-src/user/ITS3/python/ITS3RunControl.py --address 44003 --ini /tmp/accepted-rejections/init.ini --status-file /tmp/accepted-rejections/status.json --control-socket /tmp/accepted-rejections/control.sock --one-pass'
+command='python -u /opt/eudaq-src/user/ITS3/python/ITS3RunControl.py --address 44003 --ini /tmp/accepted-rejections/init.ini --status-file /tmp/accepted-rejections/status.json --control-socket /tmp/accepted-rejections/control.sock --single_run'
 processes=[]; responses={}
 def wait(predicate,timeout=40):
  deadline=time.monotonic()+timeout

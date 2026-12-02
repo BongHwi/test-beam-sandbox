@@ -133,7 +133,7 @@ flowchart TB
 
 사각형은 이 저장소의 구성 요소이고, 둥근 상자는 그대로 사용하는 공개 소프트웨어입니다. 실선은 데이터의 흐름을, 점선은 제어를 나타냅니다. 셋업 파일에 따라 세션은 EUDAQ 상자나 nestDAQ 상자를 사용하며 빔라인, 장치와 결과 페이지는 둘 다 같습니다. 결과 페이지는 선택 사항입니다. 상태와 결과를 보여 주고 터미널과 같은 명령을 실행하며, 셋업 파일도 셋업 도구와 같은 확인을 거쳐 고칩니다.
 
-빌드는 공개 소프트웨어의 버전을 고정합니다. 그중 EUDAQ commit은 `f5b0a1e`, Corryvreckan master commit은 `22fca3e`, nestDAQ commit은 `eda7287`입니다. 모든 버전과 patch는 [공개 스택과 소스 버전](public-stack.md)에 있습니다.
+빌드는 공개 소프트웨어의 버전을 고정합니다. 그중 EUDAQ commit은 `81fb395`, Corryvreckan master commit은 `22fca3e`, nestDAQ commit은 `eda7287`입니다. 모든 버전과 patch는 [공개 스택과 소스 버전](public-stack.md)에 있습니다.
 
 ### 저장소 구성
 

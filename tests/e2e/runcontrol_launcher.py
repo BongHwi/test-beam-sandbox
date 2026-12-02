@@ -13,7 +13,7 @@ try:
         (root/(name+'.conf')).write_text(f'''[RunControl]\nNEVENTS = 3\n[Producer.MSENSOR_0]\nEUDAQ_DC = dc\nEUDAQ_ID = 1\nreadout_mode = {mode}\nthreshold_dac = 100\n{extra}\n[DataCollector.dc]\nEUDAQ_ID = 1\nEUDAQ_FW = native\nEUDAQ_FW_PATTERN = /tmp/launcher-e2e/run$3R$X\nDISABLE_PRINT = 1\n''')
     source={'seed':86753091234,'trigger_times_ns':[50000,250000,750000],'sim_end_ns':1000000,'beam_center_col':16,'beam_center_row':16,'beam_sigma_px':0}
     env=dict(os.environ,MSENSOR_SOURCE_CONFIG_JSON=json.dumps(source), PYTHONPATH='/tmp/runcontrol_observer:'+os.environ.get('PYTHONPATH',''), RUNCONTROL_TEST_STATUS_PATH=str(root/'status.json'), RUNCONTROL_TEST_JOURNAL=str(root/'published.jsonl'), RUNCONTROL_TEST_RECEIVED=str(root/'received.jsonl'))
-    cmd=['python','/opt/eudaq-src/user/ITS3/misc/ITS3start.py',str(root/'init.ini'),'--extra-dut','MSENSOR=/opt/public-work/msensor/msensor_producer.py','--rc-address','44007','--producer-env','MSENSOR_SOURCE_CONFIG_JSON','--no-attach','--rc-args',f'--one-pass --status-file {root}/status.json --control-socket {root}/control.sock']
+    cmd=['python','/opt/eudaq-src/user/ITS3/misc/ITS3start.py',str(root/'init.ini'),'--extra-dut','MSENSOR=/opt/public-work/msensor/msensor_producer.py','--rc-address','44007','--producer-env','MSENSOR_SOURCE_CONFIG_JSON','--no-attach','--rc-args',f'--single_run --status-file {root}/status.json --control-socket {root}/control.sock']
     launched=subprocess.run(cmd,env=env,capture_output=True,text=True,timeout=20)
     (root/'launcher.log').write_text(launched.stdout+launched.stderr)
     if launched.returncode: raise RuntimeError(f'launcher exited {launched.returncode}')

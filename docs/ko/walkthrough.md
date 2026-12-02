@@ -46,7 +46,7 @@ run이 끝나면 `T`로 시퀀스를 끝낼 때까지 RunControl이 다음 run�
 
 ![세션의 공개 RunControl 화면: run 진행 상황, producer와 collector](../images/runcontrol-screen.png)
 
-run 중인 세션의 RunControl 화면입니다. 세션은 [EUDAQ의 ITS3 RunControl](https://github.com/eudaq/eudaq/blob/f5b0a1e2f702f3fb74f06be73f5415f9938b9ab2/user/ITS3/python/ITS3RunControl.py)을 사용합니다. 창의 키는 [운영 화면 안내](operator-screen.md)에 있습니다.
+run 중인 세션의 RunControl 화면입니다. 세션은 [EUDAQ의 ITS3 RunControl](https://github.com/eudaq/eudaq/blob/81fb3959badd4152d88528d3adee2113d01cd668/user/ITS3/python/ITS3RunControl.py)을 사용합니다. 창의 키는 [운영 화면 안내](operator-screen.md)에 있습니다.
 
 ##### 2. 분석
 

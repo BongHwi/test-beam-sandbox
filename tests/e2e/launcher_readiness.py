@@ -42,7 +42,7 @@ try:
         if fixture.count("'--rc-address','44007',") != 1:
             raise RuntimeError('unexpected existing launcher fixture address')
         alt=fixture.replace(old,new).replace("'--rc-address','44007',",'')
-        alt=alt.replace("f'--one-pass --status-file", "f'--address tcp://44000 --one-pass --status-file",1)
+        alt=alt.replace("f'--single_run --status-file", "f'--address tcp://44000 --single_run --status-file",1)
         (tmp/'launcher-uri.py').write_text(alt)
         command('docker','cp',tmp/'launcher-uri.py',name+':/tmp/launcher-uri.py')
         command('docker','exec',name,'rm','-rf','/tmp/launcher-e2e','/tmp/runcontrol-results')
