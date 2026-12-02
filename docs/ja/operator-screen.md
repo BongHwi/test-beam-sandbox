@@ -8,7 +8,7 @@
 
 ## ウィンドウと操作
 
-公開 launcher は `rc`（RunControl）、`rp`（基準面 producer）、`dp`（DUT producer）、`sp`（補助プロセス）、`dc`（collector）、`log`（ログ出力）、`perf`（性能出力）のウィンドウを作成します。`log` ウィンドウでは公開 EUDAQ の log collector が動き、RunControl、producer、collector のログ行が表示されます。run の開始ごとに `RUN #NUMBER is started` の行が表示され、同じ内容は `EUDAQLog*.log` ファイルに保存され、このファイルは `/tmp/session-run` にあります。`perf` ウィンドウでは `htop` が動きます。`Ctrl-b n`と`Ctrl-b p`で移動し、`Ctrl-b 0`で RunControl に戻り、`Ctrl-b d`で画面から離れます。RunControl 画面には各プロセスの接続と状態、現在の設定、イベントの進行状況が表示されます。producer や collector の行のイベント数は、状態応答ごとに約 1 秒に 1 回変わります。公開 EUDAQ は状態要求に次の要求が来るまで応答しないことがあり、イベント数が数秒間変わらずにその後まとめて増えていました。`docker/base/eudaq-queue-wakeup.patch` がこれを修正します（[公開スタック](public-stack.md)）。データが届いているかを確かめるには、下の解析を再度実行して完全なイベント数を比べます。
+公開 launcher は `rc`（RunControl）、`rp`（基準面 producer）、`dp`（DUT producer）、`sp`（補助プロセス）、`dc`（collector）、`log`（ログ出力）、`perf`（性能出力）のウィンドウを作成します。`log` ウィンドウでは公開 EUDAQ の log collector が動き、RunControl、producer、collector のログ行が表示されます。run の開始ごとに `RUN #NUMBER is started` の行が表示され、同じ内容は `EUDAQLog*.log` ファイルに保存され、このファイルは `/tmp/session-run` にあります。`perf` ウィンドウでは `htop` が動きます。`Ctrl-b n`と`Ctrl-b p`で移動し、`Ctrl-b 0`で RunControl に戻り、`Ctrl-b d`で画面から離れます。RunControl 画面には各プロセスの接続と状態、現在の設定、イベントの進行状況が表示されます。producer や collector の行のイベント数は、状態応答ごとに約 1 秒に 1 回変わります。固定した commit より前の EUDAQ は状態要求に次の要求が来るまで応答しないことがあり、イベント数が数秒間変わらずにその後まとめて増えていました。固定した commit でこの問題は修正されています（[公開スタック](public-stack.md)）。データが届いているかを確かめるには、下の解析を再度実行して完全なイベント数を比べます。
 
 `S` はこの run だけを停止して次の run をすぐに開始し、終了するには `T` の後に `Q` を送ります。
 

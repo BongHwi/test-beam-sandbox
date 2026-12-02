@@ -6,7 +6,7 @@ This system produces synthetic responses, not measurements from real equipment. 
 
 ## Source interface
 
-Static `self.daq` attribute accesses and source line numbers were extracted from the [public ALPIDE producer](https://github.com/eudaq/eudaq/blob/bfe26c7b73844344b2cbfa37ab853f2a0cb1f23e/user/ITS3/python/ALPIDEProducer.py).
+Static `self.daq` attribute accesses and source line numbers were extracted from the [public ALPIDE producer](https://github.com/eudaq/eudaq/blob/f5b0a1e2f702f3fb74f06be73f5415f9938b9ab2/user/ITS3/python/ALPIDEProducer.py).
 
 | Attribute | Source lines |
 |---|---|

@@ -4,7 +4,7 @@
 
 This system produces synthetic responses, not measurements from real equipment. The build uses the [official Corryvreckan repository](https://gitlab.cern.ch/corryvreckan/corryvreckan) at master commit `22fca3e43ceec7ba6263a5cf179cd57d5fff42fe`.
 
-The table lists what the unchanged public `TriggerProducer.py` at commit [`bfe26c7`](https://github.com/eudaq/eudaq/blob/bfe26c7b73844344b2cbfa37ab853f2a0cb1f23e/user/ITS3/python/TriggerProducer.py) uses from its board module, the source lines, and what the virtual board does.
+The table lists what the unchanged public `TriggerProducer.py` at commit [`f5b0a1e`](https://github.com/eudaq/eudaq/blob/f5b0a1e2f702f3fb74f06be73f5415f9938b9ab2/user/ITS3/python/TriggerProducer.py) uses from its board module, the source lines, and what the virtual board does.
 
 ![The sp window: the public trigger producer prints the counters it reads from the virtual board.](images/page-daq-trigger.png)
 

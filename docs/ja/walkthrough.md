@@ -46,7 +46,7 @@ run が終わると、`T` で一連の処理を終了するまで RunControl は
 
 ![セッションの公開 RunControl 画面: run の進行状況、producer と collector](../images/runcontrol-screen.png)
 
-実行中のセッションの RunControl 画面です。セッションは [EUDAQ の ITS3 RunControl](https://github.com/eudaq/eudaq/blob/bfe26c7b73844344b2cbfa37ab853f2a0cb1f23e/user/ITS3/python/ITS3RunControl.py) を使います。ウィンドウのキーは[操作画面ガイド](operator-screen.md)にあります。
+実行中のセッションの RunControl 画面です。セッションは [EUDAQ の ITS3 RunControl](https://github.com/eudaq/eudaq/blob/f5b0a1e2f702f3fb74f06be73f5415f9938b9ab2/user/ITS3/python/ITS3RunControl.py) を使います。ウィンドウのキーは[操作画面ガイド](operator-screen.md)にあります。
 
 ##### 2. 解析
 
