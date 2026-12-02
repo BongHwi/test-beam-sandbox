@@ -133,7 +133,7 @@ flowchart TB
 
 Rectangles are components of this repository; rounded boxes are public software used unchanged. Solid arrows carry data, dashed arrows carry control. A session uses either the EUDAQ box or the nestDAQ box, as its setup file says; the beamline, the devices and the result page are the same for both. The result page is optional: it shows the state and the results and runs the same commands as the terminal, and setup files are edited there with the checks of the setup tool.
 
-The build fixes the versions of the public software, among them EUDAQ commit `f5b0a1e`, Corryvreckan master commit `22fca3e` and nestDAQ commit `eda7287`; all versions and patches are in [Public stack and source versions](public-stack.md).
+The build fixes the versions of the public software, among them EUDAQ commit `81fb395`, Corryvreckan master commit `22fca3e` and nestDAQ commit `eda7287`; all versions and patches are in [Public stack and source versions](public-stack.md).
 
 ### Repository layout
 

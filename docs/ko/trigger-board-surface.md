@@ -4,7 +4,7 @@
 
 이 시스템의 응답은 합성값이며 실제 장비의 측정값이 아닙니다. [공식 Corryvreckan 저장소](https://gitlab.cern.ch/corryvreckan/corryvreckan)의 master commit `22fca3e43ceec7ba6263a5cf179cd57d5fff42fe`로 빌드합니다.
 
-이 표는 변경하지 않은 공개 `TriggerProducer.py`의 commit [`f5b0a1e`](https://github.com/eudaq/eudaq/blob/f5b0a1e2f702f3fb74f06be73f5415f9938b9ab2/user/ITS3/python/TriggerProducer.py)가 보드 모듈에서 쓰는 항목, 소스의 줄 번호와 가상 보드가 하는 일을 보여 줍니다.
+이 표는 변경하지 않은 공개 `TriggerProducer.py`의 commit [`81fb395`](https://github.com/eudaq/eudaq/blob/81fb3959badd4152d88528d3adee2113d01cd668/user/ITS3/python/TriggerProducer.py)가 보드 모듈에서 쓰는 항목, 소스의 줄 번호와 가상 보드가 하는 일을 보여 줍니다.
 
 ![sp 창: 공개 trigger producer가 가상 보드에서 읽은 계수기를 출력합니다.](../images/page-daq-trigger.png)
 

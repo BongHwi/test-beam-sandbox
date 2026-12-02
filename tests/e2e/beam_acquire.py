@@ -54,7 +54,7 @@ cmd=['python','/opt/eudaq-src/user/ITS3/misc/ITS3start.py',str(root/'init.ini'),
      '--producer-env','SESSION_SOURCE_SOCKET','--producer-env','VIRTUAL_ALPIDE_SOURCE_SOCKET',
      '--producer-env','MSENSOR_SOURCE_CONFIG_JSON','--producer-env','LD_PRELOAD','--producer-env','EUDAQ_TIMING_TRACE','--no-attach','--session-geometry',str(root/'geometry.json'),
      '--session-socket',sock,'--session-truth-dir',truth,
-     '--rc-args',f'--one-pass --status-file {root}/status.json --control-socket {root}/control.sock']
+     '--rc-args',f'--single_run --status-file {root}/status.json --control-socket {root}/control.sock']
 
 def beam(action):
     result=subprocess.run(['python','-m','session_core.beamctl','--socket',sock,action],env=env,capture_output=True,text=True,timeout=10)

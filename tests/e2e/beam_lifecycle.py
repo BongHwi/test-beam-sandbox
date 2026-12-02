@@ -14,7 +14,7 @@ try:
  while not (session/'source.sock').exists():
   if source.poll() is not None or time.monotonic()>deadline:raise RuntimeError('source did not start')
   time.sleep(.05)
- cmd='python -u /opt/eudaq-src/user/ITS3/python/ITS3RunControl.py --address 44003 --ini /tmp/runcontrol-e2e/init.ini --status-file /tmp/session-run/status.json --control-socket /tmp/session-run/control.sock --one-pass'
+ cmd='python -u /opt/eudaq-src/user/ITS3/python/ITS3RunControl.py --address 44003 --ini /tmp/runcontrol-e2e/init.ini --status-file /tmp/session-run/status.json --control-socket /tmp/session-run/control.sock --single_run'
  session_name=os.environ.get('BEAM_LIFECYCLE_SESSION','e2e')
  subprocess.run(['tmux','new-session','-d','-s',session_name,'-n','rc',cmd],check=True)
  time.sleep(1)

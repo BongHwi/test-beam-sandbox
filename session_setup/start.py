@@ -88,7 +88,7 @@ cmd=['python','/opt/eudaq-src/user/ITS3/misc/ITS3start.py',str(root/'init.ini'),
      '--producer-env','VIRTUAL_ALPIDE_SOURCE_SOCKET',
      '--producer-env','GIT_DIR','--producer-env','GIT_WORK_TREE','--no-attach',
      '--session-geometry',str(geometry_path),'--session-socket',sock,
-     '--rc-args',f"{'--one-pass ' if args.example else ''}--status-file {root}/status.json --control-socket {root}/control.sock"]
+     '--rc-args',f"{'--single_run ' if args.example else ''}--status-file {root}/status.json --control-socket {root}/control.sock"]
 if geometry.get('trigger'):
     if private_dir is None:
         private_dir=Path('/tmp/session-private')/secrets.token_hex(8)

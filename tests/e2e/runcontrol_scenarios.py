@@ -21,7 +21,7 @@ for name,val in [('a','first'),('b','second')]:
     (root/(name+'.conf')).write_text(f'[RunControl]\nNEVENTS = 15\n[Producer.TEST_0]\nVALUE = {val}\nEUDAQ_DC = direct\n[DataCollector.direct]\nEUDAQ_FW = native\nEUDAQ_FW_PATTERN = /tmp/runcontrol-e2e/run$3R$X\n')
 procs=[]; samples=[]; malformed=0
 try:
-    cmd='python -u /opt/eudaq-src/user/ITS3/python/ITS3RunControl.py --address 44003 --ini /tmp/runcontrol-e2e/init.ini --status-file /tmp/runcontrol-e2e/status.json --control-socket /tmp/runcontrol-e2e/control.sock --one-pass; echo $? > /tmp/runcontrol-e2e/exit'
+    cmd='python -u /opt/eudaq-src/user/ITS3/python/ITS3RunControl.py --address 44003 --ini /tmp/runcontrol-e2e/init.ini --status-file /tmp/runcontrol-e2e/status.json --control-socket /tmp/runcontrol-e2e/control.sock --single_run; echo $? > /tmp/runcontrol-e2e/exit'
     observer_env=dict(os.environ, PYTHONPATH='/tmp/runcontrol_observer:'+os.environ.get('PYTHONPATH',''), RUNCONTROL_TEST_STATUS_PATH=str(root/'status.json'), RUNCONTROL_TEST_JOURNAL=str(root/'published.jsonl'), RUNCONTROL_TEST_RECEIVED=str(root/'received.jsonl'))
     subprocess.run(['tmux','new-session','-d','-s','e2e',cmd],check=True,env=observer_env)
     time.sleep(1)

@@ -1,5 +1,5 @@
 Corryvreckan | https://gitlab.cern.ch/corryvreckan/corryvreckan.git | 22fca3e43ceec7ba6263a5cf179cd57d5fff42fe | master commit 2026-10-29 | MIT
-EUDAQ v2.9.0 plus one master commit | https://github.com/eudaq/eudaq | f5b0a1e2f702f3fb74f06be73f5415f9938b9ab2 | master commit 2026-12-02 | LGPL-3.0
+EUDAQ v2.9.0 plus three master commits | https://github.com/eudaq/eudaq | 81fb3959badd4152d88528d3adee2113d01cd668 | master commit 2026-12-02 | LGPL-3.0
 ROOT 6.30.02 | https://hub.docker.com/r/rootproject/root | 6.30.02-conda linux/arm64 | sha256:200ae4092d3dd079dc9dc131e743634f01eeb4a88fc4b50f149a0154bfdabb54 | ROOT source LICENSE: https://github.com/root-project/root/blob/v6-30-02/LICENSE
 Ubuntu 20.04, conda, Python, compiler and ROOT dependencies | included in ROOT image digest above; additional Ubuntu packages constrained to docker/base/apt-packages.lock; public source http://ports.ubuntu.com/ubuntu-ports/; installed copyright files /usr/share/doc/<package>/copyright.
 Observed in ARM64 image: Python 3.11.6 (https://www.python.org/ PSF-2.0), conda-forge GCC 12.3.0 (https://gcc.gnu.org/ GPL-3.0-or-later with runtime exception); Ubuntu CMake 3.16.3-1ubuntu1.20.04.1 (https://cmake.org/ BSD-3-Clause), git 1:2.25.1-1ubuntu3.14 (https://git-scm.com/ GPL-2.0-only), Eigen 3.3.7-2 (https://eigen.tuxfamily.org/ MPL-2.0 and component licenses).

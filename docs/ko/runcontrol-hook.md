@@ -6,7 +6,7 @@
 
 ## 옵션
 
-공개 ITS3 RunControl은 원자적 JSON 상태를 위한 `--status-file PATH`, 로컬 JSON 제어를 위한 `--control-socket PATH`, 마지막 설정 후 종료하는 `--one-pass`를 받습니다. socket intent `stop_next`, `repeat`, `terminate`는 대응하는 키보드 제어와 같습니다. `accepted`는 요청 접수일 뿐 run 종료를 뜻하지 않습니다. `its3-runcontrol-status/v1` 상태는 끊어진 연결을 `connected=false`로 보존합니다. `run.number`는 현재 run의 번호입니다. 공개 API가 이 번호를 내주지 않으므로, run이 `RUNNING`이 될 때 상태 파일과 같은 디렉터리에서 data collector가 연 raw 파일의 이름(`run<number>.raw`)에서 읽습니다. 이 번호는 run이 멈춘 뒤에도 다음 run이 `RUNNING`이 될 때까지 그대로입니다. 첫 run 전이나 그 디렉터리에 raw 파일이 없으면 `null`입니다.
+공개 ITS3 RunControl은 원자적 JSON 상태를 위한 `--status-file PATH`, 로컬 JSON 제어를 위한 `--control-socket PATH`, 마지막 설정 후 종료하는 `--single_run`을 받습니다. socket intent `stop_next`, `repeat`, `terminate`는 대응하는 키보드 제어와 같습니다. `accepted`는 요청 접수일 뿐 run 종료를 뜻하지 않습니다. `its3-runcontrol-status/v1` 상태는 끊어진 연결을 `connected=false`로 보존합니다. `run.number`는 현재 run의 번호입니다. 공개 API가 이 번호를 내주지 않으므로, run이 `RUNNING`이 될 때 상태 파일과 같은 디렉터리에서 data collector가 연 raw 파일의 이름(`run<number>.raw`)에서 읽습니다. 이 번호는 run이 멈춘 뒤에도 다음 run이 `RUNNING`이 될 때까지 그대로입니다. 첫 run 전이나 그 디렉터리에 raw 파일이 없으면 `null`입니다.
 
 ![제어 socket으로 요청을 보내는 R과 T 버튼이 있는 DAQ 화면 탭입니다.](../images/page-daq.png)
 

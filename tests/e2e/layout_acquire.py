@@ -23,7 +23,7 @@ cmd=['python','/opt/eudaq-src/user/ITS3/misc/ITS3start.py',str(root/'init.ini'),
  '--extra-dut','MSENSOR=/opt/public-work/msensor/msensor_producer.py','--rc-address','44000',
  '--producer-env','SESSION_SOURCE_SOCKET','--producer-env','VIRTUAL_ALPIDE_SOURCE_SOCKET',
  '--producer-env','MSENSOR_SOURCE_CONFIG_JSON','--producer-env','GIT_DIR','--producer-env','GIT_WORK_TREE','--no-attach','--session-geometry',str(root/'geometry.json'),
- '--session-socket',sock,'--session-beam-on','--rc-args',f'--one-pass --status-file {root}/status.json --control-socket {root}/control.sock']
+ '--session-socket',sock,'--session-beam-on','--rc-args',f'--single_run --status-file {root}/status.json --control-socket {root}/control.sock']
 os.chdir(root)
 try:
  p=subprocess.run(cmd,env=env,text=True,capture_output=True,timeout=30)
