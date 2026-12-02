@@ -12,7 +12,7 @@
 
 EUDAQ v2.8.1은 https://github.com/eudaq/eudaq 의 commit `bfe26c7b73844344b2cbfa37ab853f2a0cb1f23e`에서 가져옵니다(LGPL-3.0). ITS3 producer와 변환기를 직접 사용합니다. Corryvreckan은 위의 공식 master commit을 사용합니다(MIT).
 
-`docker/base/corry-root-eigen.patch`는 Eigen track 불확도 벡터의 ROOT dictionary를 추가합니다. 11줄을 추가하고 0줄을 삭제합니다. `docker/base/eudaq-queue-wakeup.patch`는 EUDAQ에서 명령과 event를 전달하는 스레드가 깨어날 때마다 큐를 다시 확인하게 합니다. 이 패치가 없으면 대기가 끝날 무렵 도착한 명령이나 event는 다음 것이 올 때까지 큐에 남습니다. 그래서 STATUS 요청에 1초 뒤 다음 요청이 올 때에야 답하는 경우가 있었습니다. 20줄을 추가하고 21줄을 삭제합니다. 이 버그는 현재 upstream master에도 있습니다. `runcontrol/ITS3RunControl.patch`는 관측과 제어 hook을 추가합니다. 17줄을 추가하고 3줄을 삭제합니다. `runcontrol/ITS3start.patch`는 launcher 옵션, 통합과 listener 준비 확인을 추가합니다. 126줄을 추가하고 10줄을 삭제합니다. 별도의 hook 구현은 `runcontrol/`에 있습니다. ROOT, Ubuntu, conda, Python과 jsoncons의 소스 버전과 digest는 `docker/versions.lock`, `docker/architectures.lock`, `docker/base/` 잠금 파일에 있습니다.
+`docker/base/corry-root-eigen.patch`는 Eigen track 불확도 벡터의 ROOT dictionary를 추가합니다. 11줄을 추가하고 0줄을 삭제합니다. `docker/base/eudaq-queue-wakeup.patch`는 EUDAQ에서 명령과 event를 전달하는 스레드가 깨어날 때마다 큐를 다시 확인하게 합니다. 이 패치가 없으면 대기가 끝날 무렵 도착한 명령이나 event는 다음 것이 올 때까지 큐에 남습니다. 그래서 STATUS 요청에 1초 뒤 다음 요청이 올 때에야 답하는 경우가 있었습니다. 20줄을 추가하고 21줄을 삭제합니다. 이 버그는 현재 upstream master에도 있습니다. `runcontrol/ITS3RunControl.patch`는 관측과 제어 hook을 추가합니다. 17줄을 추가하고 3줄을 삭제합니다. `runcontrol/ITS3start.patch`는 launcher 옵션, 통합과 listener 준비 확인을 추가합니다. 126줄을 추가하고 10줄을 삭제합니다. 별도의 hook 구현은 `runcontrol/`에 있습니다. ROOT, Ubuntu, conda, Python, jsoncons와 tmux의 소스 버전과 digest는 `docker/versions.lock`, `docker/architectures.lock`, `docker/base/` 잠금 파일과 `docker/tmux/apt-build.lock`에 있습니다.
 
 ## 고정 의존성
 
@@ -34,7 +34,7 @@ EUDAQ v2.8.1은 https://github.com/eudaq/eudaq 의 commit `bfe26c7b73844344b2cbf
 
 ## tmux
 
-Ubuntu 20.04의 tmux는 3.0a입니다. 3.0a에는 `display-popup`이 없고, tmux 클라이언트는 버전이 다른 서버와 함께 쓸 수 없습니다. 그래서 RunControl 이미지와 setup 이미지는 별도의 빌드 단계에서 `docker/tmux/build.sh`로 tmux `3.4` 릴리스 tarball(ISC)을 빌드합니다. 이 스크립트는 위의 sha256을 확인하고, Ubuntu의 컴파일러와 `docker/tmux/apt-build.lock`의 패키지로 빌드해 `/usr/local`에 설치합니다. 이미지에는 프로그램, 매뉴얼 페이지와 라이선스(`/usr/local/share/doc/tmux/COPYING`)만 복사되고 빌드용 패키지는 들어가지 않습니다. 실행할 때 tmux는 Dockerfile에 고정된 Ubuntu의 `libevent-core-2.1-7` `2.1.11-stable-1`을 씁니다.
+Ubuntu 20.04의 tmux는 3.0a입니다. 그러나 ITS3 launcher가 쓰는 libtmux `0.62.0`은 tmux 3.2a 이상을 지원하고, `display-popup`도 3.2 이상이 필요합니다. tmux 클라이언트는 버전이 같은 서버와만 함께 쓸 수 있으므로, 밖에서 세션을 읽는 컨테이너도 이미지와 같은 tmux 버전이어야 합니다. 그래서 RunControl 이미지와 setup 이미지는 별도의 빌드 단계에서 `docker/tmux/build.sh`로 tmux `3.4` 릴리스 tarball을 빌드합니다. 이 스크립트는 위의 sha256을 확인하고, Ubuntu의 컴파일러와 `docker/tmux/apt-build.lock`의 패키지로 빌드해 `/usr/local`에 설치합니다. 이미지에는 프로그램, 매뉴얼 페이지와 라이선스 파일만 복사되고 빌드용 패키지는 들어가지 않습니다. tmux는 ISC 라이선스이며, 빌드된 프로그램에는 BSD-3-Clause 파일(`compat/getopt.c`, `vis.c`, `unvis.c`)도 들어 있습니다. `/usr/local/share/doc/tmux/`에 `COPYING`과 이 파일들의 고지를 담은 `LICENSE.compat`이 있습니다. 실행할 때 tmux는 Dockerfile에 고정된 Ubuntu의 `libevent-core-2.1-7` `2.1.11-stable-1`을 씁니다. 이전의 apt tmux처럼 `libtinfo`는 이미지의 라이브러리 경로에서 가져오며, 이 경로에서는 conda가 먼저입니다.
 
 ## rsync 엔드포인트 이미지
 

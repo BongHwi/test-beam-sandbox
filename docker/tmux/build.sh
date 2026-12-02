@@ -12,9 +12,11 @@ LD_LIBRARY_PATH= /usr/bin/curl -fsSLo /tmp/tmux/tmux.tar.gz "https://github.com/
 echo "${sha256}  /tmp/tmux/tmux.tar.gz" | sha256sum -c -
 tar -xzf /tmp/tmux/tmux.tar.gz -C /tmp/tmux/src --strip-components=1
 cd /tmp/tmux/src
-# Ubuntu's compiler, pkg-config and libraries only, so that the binary does not depend on the conda environment.
+# Build with Ubuntu's compiler, pkg-config and headers, not the conda toolchain. At run time the images' library path still puts /opt/conda/lib first, as for the apt tmux before.
 env -i PATH=/usr/bin:/bin HOME=/tmp CC=/usr/bin/gcc ./configure --prefix=/usr/local
 env -i PATH=/usr/bin:/bin HOME=/tmp make -j4
 env -i PATH=/usr/bin:/bin HOME=/tmp make install
 install -D -m 644 COPYING /usr/local/share/doc/tmux/COPYING
+# COPYING is for information only; on glibc the binary also contains these BSD-3-Clause compat files, whose notices must be kept.
+for f in compat/getopt.c compat/vis.c compat/unvis.c; do printf '%s:\n' "$f"; sed -n '1,/\*\//p' "$f"; echo; done > /usr/local/share/doc/tmux/LICENSE.compat
 test "$(env -i /usr/local/bin/tmux -V)" = "tmux ${version}"

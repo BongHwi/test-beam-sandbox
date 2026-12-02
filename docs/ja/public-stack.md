@@ -12,7 +12,7 @@
 
 EUDAQ v2.8.1 は https://github.com/eudaq/eudaq の commit `bfe26c7b73844344b2cbfa37ab853f2a0cb1f23e` から取得します (LGPL-3.0)。ITS3 producer と変換器を直接使います。Corryvreckan は上記の公式 master commit を使用します (MIT)。
 
-`docker/base/corry-root-eigen.patch` は Eigen トラック不確かさベクトルの ROOT dictionary を追加します。11 行追加、0 行削除です。`docker/base/eudaq-queue-wakeup.patch` は EUDAQ でコマンドとイベントを受け渡すスレッドが、起床するたびにキューを確認し直すようにします。このパッチがないと、待機が終わる直前に届いたコマンドやイベントは次のものが届くまでキューに残ります。そのため、STATUS 要求に 1 秒後の次の要求が来るまで応答しないことがありました。20 行追加、21 行削除です。このバグは現在の upstream master にも残っています。`runcontrol/ITS3RunControl.patch` は観測と制御のフックを追加します。17 行追加、3 行削除です。`runcontrol/ITS3start.patch` はランチャーのオプション、統合、リスナー準備確認を追加します。126 行追加、10 行削除です。独立したフックの実装は `runcontrol/` にあります。ROOT、Ubuntu、conda、Python、jsoncons のソースバージョンと digest は `docker/versions.lock`、`docker/architectures.lock`、`docker/base/` のロックファイルに記載しています。
+`docker/base/corry-root-eigen.patch` は Eigen トラック不確かさベクトルの ROOT dictionary を追加します。11 行追加、0 行削除です。`docker/base/eudaq-queue-wakeup.patch` は EUDAQ でコマンドとイベントを受け渡すスレッドが、起床するたびにキューを確認し直すようにします。このパッチがないと、待機が終わる直前に届いたコマンドやイベントは次のものが届くまでキューに残ります。そのため、STATUS 要求に 1 秒後の次の要求が来るまで応答しないことがありました。20 行追加、21 行削除です。このバグは現在の upstream master にも残っています。`runcontrol/ITS3RunControl.patch` は観測と制御のフックを追加します。17 行追加、3 行削除です。`runcontrol/ITS3start.patch` はランチャーのオプション、統合、リスナー準備確認を追加します。126 行追加、10 行削除です。独立したフックの実装は `runcontrol/` にあります。ROOT、Ubuntu、conda、Python、jsoncons、tmux のソースバージョンと digest は `docker/versions.lock`、`docker/architectures.lock`、`docker/base/` のロックファイルと `docker/tmux/apt-build.lock` に記載しています。
 
 ## 固定依存関係
 
@@ -34,7 +34,7 @@ EUDAQ v2.8.1 は https://github.com/eudaq/eudaq の commit `bfe26c7b73844344b2cb
 
 ## tmux
 
-Ubuntu 20.04 の tmux は 3.0a です。3.0a には `display-popup` がなく、tmux のクライアントはバージョンの異なるサーバーと一緒に使えません。そのため RunControl イメージと setup イメージは、別のビルドステージで `docker/tmux/build.sh` により tmux `3.4` のリリース tarball（ISC）をビルドします。このスクリプトは上の sha256 を確認し、Ubuntu のコンパイラーと `docker/tmux/apt-build.lock` のパッケージでビルドして `/usr/local` にインストールします。イメージにはプログラム、マニュアルページ、ライセンス（`/usr/local/share/doc/tmux/COPYING`）だけがコピーされ、ビルド用のパッケージは入りません。実行時の tmux は Dockerfile で固定した Ubuntu の `libevent-core-2.1-7` `2.1.11-stable-1` を使います。
+Ubuntu 20.04 の tmux は 3.0a です。しかし ITS3 launcher が使う libtmux `0.62.0` は tmux 3.2a 以降に対応し、`display-popup` も 3.2 以降が必要です。tmux のクライアントは同じバージョンのサーバーとしか一緒に使えないため、外からセッションを読むコンテナーもイメージと同じ tmux バージョンでなければなりません。そのため RunControl イメージと setup イメージは、別のビルドステージで `docker/tmux/build.sh` により tmux `3.4` のリリース tarball をビルドします。このスクリプトは上の sha256 を確認し、Ubuntu のコンパイラーと `docker/tmux/apt-build.lock` のパッケージでビルドして `/usr/local` にインストールします。イメージにはプログラム、マニュアルページ、ライセンスファイルだけがコピーされ、ビルド用のパッケージは入りません。tmux は ISC ライセンスで、ビルドしたプログラムには BSD-3-Clause のファイル（`compat/getopt.c`、`vis.c`、`unvis.c`）も含まれます。`/usr/local/share/doc/tmux/` に `COPYING` と、これらの告知をまとめた `LICENSE.compat` があります。実行時の tmux は Dockerfile で固定した Ubuntu の `libevent-core-2.1-7` `2.1.11-stable-1` を使います。以前の apt tmux と同じく、`libtinfo` はイメージのライブラリパスから読み込み、そのパスでは conda が先です。
 
 ## rsync エンドポイントのイメージ
 

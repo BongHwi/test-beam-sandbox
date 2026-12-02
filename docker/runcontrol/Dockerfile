@@ -9,7 +9,7 @@ RUN bash /tmp/update-index.sh && DEBIAN_FRONTEND=noninteractive apt-get install 
 # tmux 3.4 from the pinned release tarball (docker/tmux/build.sh); Ubuntu 20.04 has only 3.0a, and the build dependencies stay in the build stage.
 COPY --from=tmux /usr/local/bin/tmux /usr/local/bin/tmux
 COPY --from=tmux /usr/local/share/man/man1/tmux.1 /usr/local/share/man/man1/tmux.1
-COPY --from=tmux /usr/local/share/doc/tmux/COPYING /usr/local/share/doc/tmux/COPYING
+COPY --from=tmux /usr/local/share/doc/tmux/ /usr/local/share/doc/tmux/
 RUN ! env -i /usr/bin/ldd /usr/local/bin/tmux | grep -q "not found" && test "$(tmux -V)" = "tmux 3.4"
 # Same as docker/setup/Dockerfile: the public launcher's log and perf window programs.
 RUN test -x /opt/eudaq/bin/euCliLogger && ln -s /opt/eudaq/bin /opt/eudaq-src/bin
