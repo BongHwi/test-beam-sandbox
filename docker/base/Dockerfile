@@ -23,7 +23,7 @@ RUN git clone https://github.com/eudaq/eudaq.git /opt/eudaq-src && \
     git -C /opt/eudaq-src checkout f5b0a1e2f702f3fb74f06be73f5415f9938b9ab2 && \
     test "$(git -C /opt/eudaq-src rev-parse HEAD)" = f5b0a1e2f702f3fb74f06be73f5415f9938b9ab2
 RUN python -m pip install -c /tmp/pip-constraints.lock -r /opt/eudaq-src/user/ITS3/requirements.txt
-RUN cmake -S /opt/eudaq-src -B /opt/eudaq-build -DEUDAQ_INSTALL_PREFIX=/opt/eudaq -DPython_EXECUTABLE=/opt/conda/bin/python -DPython_INCLUDE_DIR=/opt/conda/include/python3.11 -DPython_LIBRARY=/opt/conda/lib/libpython3.11.so -DEUDAQ_BUILD_PYTHON=ON -DUSER_ITS3_BUILD=ON -DUSER_EXAMPLE_BUILD=ON -DEUDAQ_BUILD_GUI=OFF -DCMAKE_BUILD_TYPE=Release && \
+RUN cmake -S /opt/eudaq-src -B /opt/eudaq-build -DEUDAQ_INSTALL_PREFIX=/opt/eudaq -DPython_EXECUTABLE=/opt/conda/bin/python -DPython_INCLUDE_DIR=/opt/conda/include/python3.11 -DPython_LIBRARY=/opt/conda/lib/libpython3.11.so -DEUDAQ_BUILD_PYTHON=ON -DUSER_ITS3_BUILD=ON -DUSER_EXAMPLE_BUILD=ON -DUSER_YARR_BUILD=ON -DEUDAQ_BUILD_GUI=OFF -DCMAKE_BUILD_TYPE=Release && \
     test "$(git -C /opt/eudaq-build/_deps/extern_jsoncons-src rev-parse HEAD)" = 95a220dff2d927f15e1fe0c7dac2821b7134e4c9 && \
     cmake --build /opt/eudaq-build --parallel 4 && cmake --install /opt/eudaq-build
 ENV PATH="/opt/eudaq/bin:${PATH}" PYTHONPATH="/opt/eudaq/lib:/opt/eudaq-src/user/ITS3/python" LD_LIBRARY_PATH="/opt/eudaq/lib:/opt/conda/lib"
